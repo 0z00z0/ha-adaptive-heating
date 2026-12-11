@@ -8,9 +8,11 @@ import unittest
 import _core  # noqa: F401
 from core.setup import (
     every_heater,
+    heaters_behind_old_thermostats,
     label_the_setup_offers,
     labels_after_the_call,
     labels_to_write,
+    sensors_beside,
     without_an_area,
 )
 
@@ -65,30 +67,86 @@ class TheLabelRoomsAreFoundByTests(unittest.TestCase):
         self.assertEqual(unpicked["include_label"], "heat")
         self.assertEqual(picked["include_label"], "varme")
 
-    def test_a_label_the_add_on_already_sent_is_shown_and_not_offered(self) -> None:
+    def test_the_label_field_opens_empty_and_an_empty_field_means_the_heating_label(self) -> None:
+        # A starting value showed "Unknown item" on B1, 2026-12-11, with `heating` in the registry.
         existing = ["heat", "heating"]
 
-        self.assertEqual(label_the_setup_offers({"include_label": "heat"}, existing, "heating"), ("heat", False))
-        self.assertEqual(label_the_setup_offers({}, existing, "heating"), ("heating", True))
-        self.assertEqual(label_the_setup_offers({}, ["heat"], "heating"), (None, True))
+        self.assertEqual(
+            label_the_setup_offers({"include_label": "heat"}, existing, "heating"),
+            (None, "heat", False),
+        )
+        self.assertEqual(label_the_setup_offers({}, existing, "heating"), (None, "heating", True))
+        self.assertEqual(label_the_setup_offers({}, ["heat"], "heating"), (None, None, True))
 
 
 class EveryHeaterTests(unittest.TestCase):
-    def test_every_heater_with_an_area_is_ticked_and_our_own_and_homeless_ones_are_not(self) -> None:
+    def test_only_a_thermostat_or_a_switch_named_or_labelled_as_a_heater_is_ticked(self) -> None:
+        # B1, 2026-12-11: 161 ticked, among them phone-camera switches and "Meditasjon aktiv".
         ticked = every_heater(
             [
-                ("switch.socket", "switch", "shelly", "stue"),
-                ("input_boolean.panel", "input_boolean", None, "bad"),
-                ("climate.floor", "climate", "zha", "bad"),
-                ("climate.stue", "climate", "adaptive_heating", "stue"),
-                ("switch.loose", "switch", "shelly", None),
-                ("light.lamp", "light", "hue", "stue"),
+                ("switch.wiz_socket", "switch", "wiz", "spillrom", "Spillrom - Varmeovn", [], True),
+                ("switch.kjokken", "switch", "wiz", "kjokken", "switch.kjokken", ["heating"], True),
+                ("switch.panel", "switch", "zha", "bad", "Bad Panel Heater", [], True),
+                ("switch.torch", "switch", "android_ip_webcam", "kontor", "Torch", [], False),
+                ("switch.socket", "switch", "shelly", "stue", "Stue - stikk", [], True),
+                ("input_boolean.meditation", "input_boolean", None, "gym", "Meditasjon", [], True),
+                ("switch.varmepumpe", "switch", "wiz", "garasje", "Kontor - Varmepumpe", [], False),
+                ("climate.floor", "climate", "zha", "bad", "climate.floor", [], True),
+                ("climate.stue", "climate", "adaptive_heating", "stue", "climate.stue", [], True),
+                ("switch.loose", "switch", "shelly", None, "Varmeovn", [], True),
+                ("light.heat_lamp", "light", "hue", "stue", "Heat lamp", [], True),
             ],
             ("switch", "input_boolean", "climate"),
             "adaptive_heating",
+            "heating",
         )
 
-        self.assertEqual(ticked, ["climate.floor", "input_boolean.panel", "switch.socket"])
+        self.assertEqual(
+            ticked, ["climate.floor", "switch.kjokken", "switch.panel", "switch.wiz_socket"]
+        )
+
+
+class OldThermostatTests(unittest.TestCase):
+    def test_an_old_thermostat_becomes_its_switch_and_every_one_driving_a_picked_heater_is_replaced(
+        self,
+    ) -> None:
+        # B1, 2026-12-11: a config-entry and a YAML generic thermostat drive one kitchen heater.
+        old = {
+            "climate.generic": "switch.varmeovn",
+            "climate.yaml": "switch.varmeovn",
+            "climate.spillrom": "switch.spillrom",
+            "climate.cooler": None,
+        }
+
+        heaters, replaced = heaters_behind_old_thermostats(
+            ["climate.generic", "switch.varmeovn", "switch.panel", "climate.cooler", "climate.esp"],
+            old,
+        )
+
+        self.assertEqual(heaters, ["switch.varmeovn", "switch.panel", "climate.esp"])
+        self.assertEqual(replaced, ["climate.generic", "climate.yaml"])
+
+
+class SensorsBesideTheHeatersTests(unittest.TestCase):
+    def test_only_room_air_in_a_ticked_heaters_area_is_ticked(self) -> None:
+        # B1, 2026-12-11: Shelly relays report their own chip as a temperature.
+        ticked = sensors_beside(
+            [
+                ("sensor.stue_air", "zwave_js", "stue", "Stue - Temperatur", True),
+                ("sensor.relay", "shelly", "stue", "Varmeovn Device temperature", True),
+                ("sensor.esp_cpu", "esphome", "stue", "ESP CPU temperature", True),
+                ("sensor.diagnostic", "mqtt", "stue", "Temperature", False),
+                ("sensor.floor", "zwave_js", "bad", "Bad - Gulvtemperatur", True),
+                ("sensor.ours", "adaptive_heating", "stue", "Stue", True),
+                ("sensor.kitchen_air", "esphome", "kjokken", "Kjøkken - Temperatur", True),
+                ("sensor.loose", "esphome", None, "Temperatur", True),
+            ],
+            ["stue", "bad", None],
+            "adaptive_heating",
+        )
+
+        self.assertEqual(ticked, ["sensor.stue_air"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -4,53 +4,63 @@
       "user": {
         "title": "Rooms",
         "menu_options": {
-          "rooms": "Pick heaters myself",
-          "every_heater": "Start from every heater"
+          "rooms": "Pick heaters and sensors manually",
+          "every_heater": "Find heaters and sensors automatically"
+        },
+        "menu_option_descriptions": {
+          "rooms": "Starts with what already has the label.",
+          "every_heater": "Can be edited before continuing."
         }
       },
       "rooms": {
         "title": "Rooms",
+        "description": "Pick the heaters, thermostats and temperature sensors you want to control with Adaptive Heating.\n\nThey get the label chosen in the list above and are sorted automatically into the rooms they belong to.",
         "data": {
           "label": "Heating label",
           "heaters": "Heaters",
-          "temperature_sensors": "Temperature sensors"
+          "temperature_sensors": "Temperature sensors",
+          "replace_thermostats": "Replace old thermostats"
         },
         "data_description": {
-          "label": "Pick or create it first. Everything ticked below gets it.",
-          "heaters": "One room per area. Untick lamps and sockets.",
-          "temperature_sensors": "Read by the room in the sensor's area."
+          "label": "Left empty: Heating.",
+          "replace_thermostats": "{thermostats}"
         }
       },
       "rooms_labelled": {
-        "description": "Label: {label}. Change it on the app's House tab.",
         "title": "Rooms",
+        "description": "Pick the heaters, thermostats and temperature sensors you want to control with Adaptive Heating.\n\nThey get the label {label} and are sorted automatically into the rooms they belong to. Change the label on the app's House tab.",
         "data": {
           "heaters": "Heaters",
-          "temperature_sensors": "Temperature sensors"
+          "temperature_sensors": "Temperature sensors",
+          "replace_thermostats": "Replace old thermostats"
         },
         "data_description": {
-          "heaters": "One room per area. Untick lamps and sockets.",
-          "temperature_sensors": "Read by the room in the sensor's area."
+          "replace_thermostats": "{thermostats}"
         }
       },
       "reconfigure": {
         "title": "Rooms",
         "description": "Label: {label}. Change it on the app's House tab.",
         "menu_options": {
-          "reconfigure_rooms": "Pick heaters myself",
-          "reconfigure_every_heater": "Start from every heater"
+          "reconfigure_rooms": "Pick heaters and sensors manually",
+          "reconfigure_every_heater": "Find heaters and sensors automatically"
+        },
+        "menu_option_descriptions": {
+          "reconfigure_rooms": "Starts with what already has the label.",
+          "reconfigure_every_heater": "Can be edited before continuing."
         }
       },
       "reconfigure_rooms": {
-        "description": "Label: {label}. Change it on the app's House tab.",
         "title": "Rooms",
+        "description": "Pick the heaters, thermostats and temperature sensors you want to control with Adaptive Heating.\n\nThey get the label {label} and are sorted automatically into the rooms they belong to. Change the label on the app's House tab.",
         "data": {
           "heaters": "Heaters",
-          "temperature_sensors": "Temperature sensors"
+          "temperature_sensors": "Temperature sensors",
+          "replace_thermostats": "Replace old thermostats"
         },
         "data_description": {
-          "heaters": "Unticked heaters lose the label. Untick lamps and sockets.",
-          "temperature_sensors": "Read by the room in the sensor's area."
+          "heaters": "Unticked heaters lose the label.",
+          "replace_thermostats": "{thermostats}"
         }
       }
     },

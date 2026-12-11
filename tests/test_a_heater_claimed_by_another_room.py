@@ -48,9 +48,9 @@ class TheWordsTheHouseIsSetUpWithTests(unittest.TestCase):
 
     def test_only_the_first_setup_asks_for_the_label_and_every_step_in_short_words(self) -> None:
         asked = {
-            "rooms": {"label", "heaters", "temperature_sensors"},
-            "rooms_labelled": {"heaters", "temperature_sensors"},
-            "reconfigure_rooms": {"heaters", "temperature_sensors"},
+            "rooms": {"label", "heaters", "temperature_sensors", "replace_thermostats"},
+            "rooms_labelled": {"heaters", "temperature_sensors", "replace_thermostats"},
+            "reconfigure_rooms": {"heaters", "temperature_sensors", "replace_thermostats"},
         }
         for name in ("strings.json", "translations/en.json", "translations/nb.json"):
             words = json.loads((COMPONENT / name).read_text(encoding="utf-8"))

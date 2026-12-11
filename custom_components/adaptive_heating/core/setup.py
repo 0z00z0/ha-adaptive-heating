@@ -74,30 +74,101 @@ def labels_after_the_call(
 
 def label_the_setup_offers(
     stored: Mapping[str, str], existing: Iterable[str], default: str
-) -> tuple[str | None, bool]:
-    """The label id the first setup starts from, and whether it may be changed there.
+) -> tuple[str | None, str | None, bool]:
+    """The label field's starting value, the label id an empty field means, and whether it may be
+    changed there.
 
     A label the add-on already sent is its to change, so the setup shows it and offers no choice.
+    The field opens empty: Home Assistant 2026.12 marks a starting value "Unknown item" until its
+    label list loads, and never looks again.
     """
     if stored.get("include_label"):
-        return stored["include_label"], False
-    return (default if default in set(existing) else None), True
+        return None, stored["include_label"], False
+    return None, (default if default in set(existing) else None), True
+
+
+HEATER_WORDS = ("varme", "panelovn", "oljeovn", "heat", "radiator")
 
 
 def every_heater(
-    candidates: Iterable[tuple[str, str, str | None, str | None]],
+    candidates: Iterable[tuple[str, str, str | None, str | None, str, Iterable[str], bool]],
     heater_domains: Iterable[str],
     own_platform: str,
+    label: str | None,
 ) -> list[str]:
     """Every heater the "start from every heater" choice ticks.
 
-    Each candidate is (entity id, domain, platform, area id).
+    Each candidate is (entity id, domain, platform, area id, its id, name and device name as one
+    text, labels, shown). Shown is false for a hidden, config or diagnostic entity.
 
-    An entity with no area makes no room, and this integration's own thermostats are never heaters.
+    A thermostat is always ticked. A switch or input_boolean needs the label or a heater word in its
+    names: B1 had 154 switches in areas, 6 of them shown heaters.
     """
     domains = set(heater_domains)
     return sorted(
         entity_id
-        for entity_id, domain, platform, area in candidates
-        if domain in domains and platform != own_platform and area
+        for entity_id, domain, platform, area, names, labels, shown in candidates
+        if domain in domains
+        and platform != own_platform
+        and area
+        and shown
+        and (
+            domain == "climate"
+            or (label is not None and label in set(labels))
+            or any(word in names.casefold() for word in HEATER_WORDS)
+        )
+    )
+
+
+def heaters_behind_old_thermostats(
+    picked: Iterable[str], old: Mapping[str, str | None]
+) -> tuple[list[str], list[str]]:
+    """The picked heaters with each old software thermostat swapped for its switch, each once,
+    and the old thermostats that drive any of them.
+
+    `old` maps a software thermostat to the switch it heats with, or None where it cools.
+    A cooling one is dropped: it is no heater.
+    """
+    heaters: list[str] = []
+    for entity_id in picked:
+        heater = old[entity_id] if entity_id in old else entity_id
+        if heater is not None and heater not in heaters:
+            heaters.append(heater)
+    replaced = sorted(
+        thermostat for thermostat, switch in old.items() if switch is not None and switch in heaters
+    )
+    return heaters, replaced
+
+
+NOT_ROOM_AIR = (
+    "device temperature",
+    "chip",
+    "cpu",
+    "intern",
+    "processor",
+    "battery",
+    "batteri",
+    "gulv",
+    "floor",
+)
+
+
+def sensors_beside(
+    candidates: Iterable[tuple[str, str | None, str | None, str, bool]],
+    heater_areas: Iterable[str | None],
+    own_platform: str,
+) -> list[str]:
+    """The temperature sensors the automatic choice ticks: room air in a ticked heater's area.
+
+    Each candidate is (entity id, platform, area id, its id, name and device name as one text,
+    shown). A chip, battery or floor reading is no room air.
+    """
+    areas = {area for area in heater_areas if area}
+    return sorted(
+        entity_id
+        for entity_id, platform, area, names, shown in candidates
+        if area in areas
+        and shown
+        and platform != own_platform
+        and not any(word in names.casefold() for word in NOT_ROOM_AIR)
     )

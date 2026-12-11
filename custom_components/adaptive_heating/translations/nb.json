@@ -4,53 +4,63 @@
       "user": {
         "title": "Rom",
         "menu_options": {
-          "rooms": "Velg varmekilder selv",
-          "every_heater": "Start med alle varmekilder"
+          "rooms": "Velg varmeovner og sensorer manuelt",
+          "every_heater": "Finn varmeovner og sensorer automatisk"
+        },
+        "menu_option_descriptions": {
+          "rooms": "Starter med det som allerede har etiketten.",
+          "every_heater": "Kan endres før du går videre."
         }
       },
       "rooms": {
         "title": "Rom",
+        "description": "Velg varmeovner, termostater og temperatursensorer som du ønsker å styre med Adaptive Heating.\n\nDisse vil få etiketten valgt i listen over og bli fordelt automatisk på rommene de tilhører.",
         "data": {
           "label": "Varmeetikett",
           "heaters": "Varmekilder",
-          "temperature_sensors": "Temperaturfølere"
+          "temperature_sensors": "Temperaturfølere",
+          "replace_thermostats": "Erstatt gamle termostater"
         },
         "data_description": {
-          "label": "Velg eller lag den først. Alt som krysses av nedenfor, får den.",
-          "heaters": "Ett rom per område. Fjern haken for lamper og stikkontakter.",
-          "temperature_sensors": "Leses av rommet i følerens område."
+          "label": "Tom: Heating.",
+          "replace_thermostats": "{thermostats}"
         }
       },
       "rooms_labelled": {
-        "description": "Etikett: {label}. Endres i appen, under fanen Hus.",
         "title": "Rom",
+        "description": "Velg varmeovner, termostater og temperatursensorer som du ønsker å styre med Adaptive Heating.\n\nDisse vil få etiketten {label} og bli fordelt automatisk på rommene de tilhører. Etiketten endres i appen, under fanen Hus.",
         "data": {
           "heaters": "Varmekilder",
-          "temperature_sensors": "Temperaturfølere"
+          "temperature_sensors": "Temperaturfølere",
+          "replace_thermostats": "Erstatt gamle termostater"
         },
         "data_description": {
-          "heaters": "Ett rom per område. Fjern haken for lamper og stikkontakter.",
-          "temperature_sensors": "Leses av rommet i følerens område."
+          "replace_thermostats": "{thermostats}"
         }
       },
       "reconfigure": {
         "title": "Rom",
         "description": "Etikett: {label}. Endres i appen, under fanen Hus.",
         "menu_options": {
-          "reconfigure_rooms": "Velg varmekilder selv",
-          "reconfigure_every_heater": "Start med alle varmekilder"
+          "reconfigure_rooms": "Velg varmeovner og sensorer manuelt",
+          "reconfigure_every_heater": "Finn varmeovner og sensorer automatisk"
+        },
+        "menu_option_descriptions": {
+          "reconfigure_rooms": "Starter med det som allerede har etiketten.",
+          "reconfigure_every_heater": "Kan endres før du går videre."
         }
       },
       "reconfigure_rooms": {
-        "description": "Etikett: {label}. Endres i appen, under fanen Hus.",
         "title": "Rom",
+        "description": "Velg varmeovner, termostater og temperatursensorer som du ønsker å styre med Adaptive Heating.\n\nDisse vil få etiketten {label} og bli fordelt automatisk på rommene de tilhører. Etiketten endres i appen, under fanen Hus.",
         "data": {
           "heaters": "Varmekilder",
-          "temperature_sensors": "Temperaturfølere"
+          "temperature_sensors": "Temperaturfølere",
+          "replace_thermostats": "Erstatt gamle termostater"
         },
         "data_description": {
-          "heaters": "Uten hake mister varmekilden etiketten. Fjern haken for lamper og stikkontakter.",
-          "temperature_sensors": "Leses av rommet i følerens område."
+          "heaters": "Uten hake mister varmekilden etiketten.",
+          "replace_thermostats": "{thermostats}"
         }
       }
     },
