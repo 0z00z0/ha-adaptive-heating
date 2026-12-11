@@ -42,6 +42,7 @@ from .core.identity import (
 )
 from .core.rooms import Candidate, Room, changed, rooms
 from .core.setup import labels_after_the_call
+from .room_card import async_register_the_card
 
 __all__ = ["DOMAIN", "VOCABULARY_VERSION"]
 
@@ -119,6 +120,7 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             set_labels,
             schema=vol.Schema(action.fields_for_the_schema(), extra=vol.REMOVE_EXTRA),
         )
+    await async_register_the_card(hass)
     return True
 
 

@@ -84,4 +84,9 @@ The integration gives each room a thermostat. The app holds the schedule and set
 
 Needs Home Assistant 2026.11 or newer. The app also needs the Supervisor and a 64-bit board.
 
+## Dashboard card
+
+Add the card **Adaptive Heating room** to a dashboard and pick the room. It shows the room's tile from the app.
+Selecting it opens the room in the app. The card needs the app running and an administrator account, as the app's page does.
+
 [Landing page](https://0z0.xyz/adaptive-heating) · [Issues](https://github.com/0z00z0/ha-adaptive-heating/issues) · MIT licence
