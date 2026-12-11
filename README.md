@@ -71,7 +71,7 @@ The integration gives each room a thermostat. The app holds the schedule and set
 
 3. Pick each room's heaters and temperature sensors, then select **Submit**.\
    Each one must be in its room's area. The setup gives them the label `heating`.\
-   Setting the label by hand works too. **Reconfigure** opens the picker again.
+   Setting the label manually works too. **Reconfigure** opens the picker again.
 
 4. Add the app repository with [this link](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2F0z00z0%2Fha-adaptive-heating-app).\
    Without the link, open **Settings → Apps → Install app → ⋮ → Repositories**.\
@@ -80,13 +80,14 @@ The integration gives each room a thermostat. The app holds the schedule and set
 5. Open **Adaptive Heating** in the app store. Select **Install**, then **Start**.\
    Installing can take several minutes.
 
-6. Turn on **Show in sidebar**. Open **Heating** in the sidebar.
+6. Turn on **Show in sidebar**. Open **Heating** in the sidebar.\
+   Activity and Settings are for administrator accounts only.
 
 Needs Home Assistant 2026.11 or newer. The app also needs the Supervisor and a 64-bit board.
 
 ## Dashboard card
 
 Add the card **Adaptive Heating room** to a dashboard and pick the room. It shows the room's tile from the app.
-Selecting it opens the room in the app. The card needs the app running and an administrator account, as the app's page does.
+Selecting it opens the room in the app. The card needs the app running.
 
 [Landing page](https://0z0.xyz/adaptive-heating) · [Issues](https://github.com/0z00z0/ha-adaptive-heating/issues) · MIT licence
