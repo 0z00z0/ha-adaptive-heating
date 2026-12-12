@@ -4,6 +4,28 @@
 const TYPE = "adaptive-heating-room-card";
 const KEEP_ALIVE_MS = 60000;
 
+const LABELS = {
+  area: "Room",
+  hours_back: "Hours back",
+  hours_ahead: "Hours ahead",
+  setpoints: "Set-points",
+  layout: "Header",
+};
+
+// Only what the card sets reaches the page, which holds its own defaults and limits.
+function pageQuery(config, theme) {
+  const query = new URLSearchParams({ theme });
+  for (const key of ["hours_back", "hours_ahead", "layout"]) {
+    if (config[key] !== undefined && config[key] !== null && config[key] !== "") {
+      query.set(key, String(config[key]));
+    }
+  }
+  if (config.setpoints === true) {
+    query.set("setpoints", "true");
+  }
+  return query.toString();
+}
+
 // One session for every card on the page, as the panel keeps one per app.
 let shared = null;
 let keepAlive = null;
@@ -88,8 +110,23 @@ class AdaptiveHeatingRoomCard extends HTMLElement {
           required: true,
           selector: { area: { entity: { integration: "adaptive_heating", domain: "climate" } } },
         },
+        { name: "hours_back", selector: { number: { min: 1, max: 72, step: 1, mode: "box" } } },
+        { name: "hours_ahead", selector: { number: { min: 1, max: 48, step: 1, mode: "box" } } },
+        { name: "setpoints", selector: { boolean: {} } },
+        {
+          name: "layout",
+          selector: {
+            select: {
+              mode: "dropdown",
+              options: [
+                { value: "one_line", label: "One line" },
+                { value: "two_lines", label: "Two lines" },
+              ],
+            },
+          },
+        },
       ],
-      computeLabel: () => "Room",
+      computeLabel: (field) => LABELS[field.name] || field.name,
     };
   }
 
@@ -169,7 +206,7 @@ class AdaptiveHeatingRoomCard extends HTMLElement {
 
   _show() {
     const theme = this._hass.themes?.darkMode ? "dark" : "light";
-    const src = `${this._app.url}room/${encodeURIComponent(this._config.area)}/card?theme=${theme}`;
+    const src = `${this._app.url}room/${encodeURIComponent(this._config.area)}/card?${pageQuery(this._config, theme)}`;
     if (this._shown === src) {
       return;
     }
