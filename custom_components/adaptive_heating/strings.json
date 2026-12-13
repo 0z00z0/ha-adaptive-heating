@@ -14,7 +14,7 @@
       },
       "rooms": {
         "title": "Rooms",
-        "description": "Pick the heaters, thermostats and temperature sensors you want to control with Adaptive Heating.\n\nThey get the label chosen in the list above and are sorted automatically into the rooms they belong to.",
+        "description": "Pick the heaters, thermostats and temperature sensors for Adaptive Heating to control.\n\nThey get the label chosen in the list above and are sorted automatically into the rooms they belong to.",
         "data": {
           "label": "Heating label",
           "heaters": "Heaters",
@@ -28,7 +28,7 @@
       },
       "rooms_labelled": {
         "title": "Rooms",
-        "description": "Pick the heaters, thermostats and temperature sensors you want to control with Adaptive Heating.\n\nThey get the label {label} and are sorted automatically into the rooms they belong to. Change the label on the app's House tab.",
+        "description": "Pick the heaters, thermostats and temperature sensors for Adaptive Heating to control.\n\nThey get the label {label} and are sorted automatically into the rooms they belong to. Change the label on the app's House tab.",
         "data": {
           "heaters": "Heaters",
           "temperature_sensors": "Temperature sensors",
@@ -52,7 +52,7 @@
       },
       "reconfigure_rooms": {
         "title": "Rooms",
-        "description": "Pick the heaters, thermostats and temperature sensors you want to control with Adaptive Heating.\n\nThey get the label {label} and are sorted automatically into the rooms they belong to. Change the label on the app's House tab.",
+        "description": "Pick the heaters, thermostats and temperature sensors for Adaptive Heating to control.\n\nThey get the label {label} and are sorted automatically into the rooms they belong to. Change the label on the app's House tab.",
         "data": {
           "heaters": "Heaters",
           "temperature_sensors": "Temperature sensors",
@@ -125,6 +125,12 @@
       "options": {
         "paced": "Paced",
         "band": "Plain band"
+      }
+    },
+    "band_learning": {
+      "options": {
+        "resume": "Measure it again",
+        "reset": "Start again from the beginning"
       }
     },
     "switched": {
@@ -206,6 +212,10 @@
         "band": {
           "name": "Band",
           "description": "How far the room may drift either side of its target. Setting it locks it."
+        },
+        "band_learning": {
+          "name": "Band learning",
+          "description": "Drops a band set manually. Start again also drops the measurements."
         },
         "outdoor_shift_per_degree": {
           "name": "Outdoor shift",
@@ -333,7 +343,7 @@
       "fields": {
         "include_label": {
           "name": "Include label",
-          "description": "The label id a heater or temperature sensor carries. Empty finds every one."
+          "description": "The label id a heater or temperature sensor carries. Empty finds none."
         },
         "exclude_label": {
           "name": "Exclude label",

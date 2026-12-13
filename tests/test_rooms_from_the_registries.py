@@ -42,13 +42,14 @@ class TheHouseTabsLabelsTests(unittest.TestCase):
 
         self.assertEqual(set(found), {"stue"})
 
-    def test_no_include_label_finds_every_heater_and_the_exclude_label_still_wins(self) -> None:
+    def test_no_include_label_finds_no_room(self) -> None:
         loose = Candidate("switch.stue", "stue", frozenset(), "shelly")
-        kept_out = Candidate("switch.bad", "bad", frozenset({EXCLUDED}), "shelly")
+        labelled = Candidate("switch.bad", "bad", frozenset({HEATING}), "shelly")
 
-        found = rooms({"stue": set(), "bad": set()}, [loose, kept_out], OURS, "", EXCLUDED)
+        for empty in ("", None):
+            found = rooms({"stue": set(), "bad": set()}, [loose, labelled], OURS, empty, EXCLUDED)
 
-        self.assertEqual(set(found), {"stue"})
+            self.assertEqual(found, {})
 
 
 class AGroupOfHeatersTests(unittest.TestCase):

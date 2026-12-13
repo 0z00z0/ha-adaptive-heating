@@ -10,6 +10,7 @@ from core.setup import (
     every_heater,
     heaters_behind_old_thermostats,
     label_the_setup_offers,
+    label_to_reconfigure,
     labels_after_the_call,
     labels_to_write,
     sensors_beside,
@@ -68,7 +69,6 @@ class TheLabelRoomsAreFoundByTests(unittest.TestCase):
         self.assertEqual(picked["include_label"], "varme")
 
     def test_the_label_field_opens_empty_and_an_empty_field_means_the_heating_label(self) -> None:
-        # A starting value showed "Unknown item" on B1, 2026-12-11, with `heating` in the registry.
         existing = ["heat", "heating"]
 
         self.assertEqual(
@@ -77,6 +77,11 @@ class TheLabelRoomsAreFoundByTests(unittest.TestCase):
         )
         self.assertEqual(label_the_setup_offers({}, existing, "heating"), (None, "heating", True))
         self.assertEqual(label_the_setup_offers({}, ["heat"], "heating"), (None, None, True))
+
+    def test_reconfigure_with_its_label_missing_passes_none_so_heating_is_made(self) -> None:
+        self.assertIsNone(label_to_reconfigure("heating", ["varme"]))
+        self.assertIsNone(label_to_reconfigure(None, ["heating"]))
+        self.assertEqual(label_to_reconfigure("varme", ["varme", "heating"]), "varme")
 
 
 class EveryHeaterTests(unittest.TestCase):
@@ -110,7 +115,7 @@ class OldThermostatTests(unittest.TestCase):
     def test_an_old_thermostat_becomes_its_switch_and_every_one_driving_a_picked_heater_is_replaced(
         self,
     ) -> None:
-        # B1, 2026-12-11: a config-entry and a YAML generic thermostat drive one kitchen heater.
+        # A config-entry and a YAML generic thermostat can drive the same heater.
         old = {
             "climate.generic": "switch.varmeovn",
             "climate.yaml": "switch.varmeovn",
@@ -129,7 +134,7 @@ class OldThermostatTests(unittest.TestCase):
 
 class SensorsBesideTheHeatersTests(unittest.TestCase):
     def test_only_room_air_in_a_ticked_heaters_area_is_ticked(self) -> None:
-        # B1, 2026-12-11: Shelly relays report their own chip as a temperature.
+        # A relay can report its own chip as a temperature.
         ticked = sensors_beside(
             [
                 ("sensor.stue_air", "zwave_js", "stue", "Stue - Temperatur", True),

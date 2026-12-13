@@ -92,6 +92,21 @@ class ActionTests(unittest.TestCase):
         self.assertTrue(self.thermostat.band_learning.locked)
         self.assertEqual(self.thermostat.band_learning.in_force, 0.8)
 
+    def test_band_learning_unlocks_a_set_band_and_reset_also_drops_the_measurements(self) -> None:
+        learning = self.thermostat.band_learning
+        learning.observe(0.15)
+        self.thermostat.set_regulation(band=0.8)
+
+        self.thermostat.set_regulation(band_learning="resume")
+        self.assertFalse(learning.locked)
+        self.assertEqual((learning.in_force, learning.measurements), (0.3, 1))
+        self.assertEqual(self.thermostat.regulation.band, 0.3)
+
+        self.thermostat.set_regulation(band=0.8)
+        self.thermostat.set_regulation(band_learning="reset")
+        self.assertFalse(learning.locked)
+        self.assertEqual((learning.in_force, learning.measurements), (0.5, 0))
+
     def test_an_unknown_field_is_ignored_rather_than_refusing_the_call(self) -> None:
         self.thermostat.set_regulation(band=0.4, something_later_added=99)
         self.assertEqual(self.thermostat.band_learning.in_force, 0.4)

@@ -65,7 +65,7 @@ class House:
     highest_room: int = 0
     links_store: Store | None = None
     # Label ids as the add-on's House tab chose them, kept so a core restart finds the same rooms before
-    # the add-on has spoken. An empty include label lets every candidate through.
+    # the add-on has spoken. An empty include label finds no room.
     include_label: str = HEATING_LABEL
     exclude_label: str = EXCLUDE_LABEL
     add_a_room: Callable[[Room], None] | None = None

@@ -81,6 +81,14 @@ set_regulation:
           max: 1
           step: 0.1
           unit_of_measurement: "°C"
+    band_learning:
+      required: false
+      selector:
+        select:
+          translation_key: band_learning
+          options:
+            - resume
+            - reset
     outdoor_shift_per_degree:
       required: false
       selector:

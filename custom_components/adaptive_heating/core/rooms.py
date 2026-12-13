@@ -57,8 +57,8 @@ def rooms(
 ) -> dict[str, Room]:
     """Every Area holding at least one labelled, available heater, keyed by area id.
 
-    Both labels are ids, as the add-on's label rule resolved them. No include label lets every
-    candidate through; the exclude label still wins over it.
+    Both labels are ids, as the app's label rule resolved them. No include label finds no room;
+    the exclude label still wins over it.
     """
     everything = list(entities)
     by_id = {candidate.entity_id: candidate for candidate in everything}
@@ -69,7 +69,9 @@ def rooms(
         and not candidate.hidden
         # A thermostat of this integration's own is a room, never a room's heater.
         and candidate.platform != own_platform
-        and (not include_label or include_label in candidate.labels)
+        # No entity carries an empty label id, so an empty include label finds nothing.
+        and include_label is not None
+        and include_label in candidate.labels
         and exclude_label not in candidate.labels
     ]
     found: dict[str, Room] = {}

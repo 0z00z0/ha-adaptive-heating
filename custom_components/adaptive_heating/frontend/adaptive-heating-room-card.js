@@ -205,6 +205,11 @@ class AdaptiveHeatingRoomCard extends HTMLElement {
   }
 
   _show() {
+    // Also covers an _open() still waiting on the app while the area is cleared.
+    if (!this._config?.area) {
+      this._say("Pick a room");
+      return;
+    }
     const theme = this._hass.themes?.darkMode ? "dark" : "light";
     const src = `${this._app.url}room/${encodeURIComponent(this._config.area)}/card?${pageQuery(this._config, theme)}`;
     if (this._shown === src) {

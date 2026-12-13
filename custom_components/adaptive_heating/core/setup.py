@@ -87,6 +87,14 @@ def label_the_setup_offers(
     return None, (default if default in set(existing) else None), True
 
 
+def label_to_reconfigure(include: str | None, existing: Iterable[str]) -> str | None:
+    """The label id the reconfigure picker writes, or None where the house has no such label.
+
+    None makes the flow create the "Heating" label rather than write an id no label carries.
+    """
+    return include if include and include in set(existing) else None
+
+
 HEATER_WORDS = ("varme", "panelovn", "oljeovn", "heat", "radiator")
 
 

@@ -39,7 +39,7 @@ from .const import (
 )
 from .core import card
 from .core.defaults import STANDARD
-from .core.freshness import when_it_reported
+from .core.freshness import floor_temperature, when_it_reported
 from .core.identity import RoomIdentity
 from .core.loop import RelayObservation
 from .core.reasons import Fault, NotHeating, Refused, issue_key
@@ -520,24 +520,21 @@ class AdaptiveHeatingThermostat(ClimateEntity):
         return borrow(lender._reading, lender.entity_id or lender._area_id)
 
     def _unavailable(self) -> frozenset[str]:
-        return frozenset(
-            sensor_id
-            for sensor_id in self._sensors
-            if (state := self.hass.states.get(sensor_id)) is None or state.state in UNUSABLE
-        )
+        return frozenset(sensor_id for sensor_id in self._sensors if self._unusable(sensor_id))
+
+    def _unusable(self, sensor_id: str) -> bool:
+        return (state := self.hass.states.get(sensor_id)) is None or state.state in UNUSABLE
 
     def _floor(self, now: datetime) -> float | None:
-        """The floor sensor under the same verdicts as the air's, judged on its own."""
         if not self._floor_sensor:
             return None
-        regulation = self._thermostat.regulation.sensor_rules
-        return read(
-            self._thermostat.freshness.readings(
-                [self._floor_sensor], now, regulation.sensor_freshness
-            ),
+        return floor_temperature(
+            self._thermostat.freshness,
+            self._floor_sensor,
             now,
-            regulation,
-        ).temperature
+            self._thermostat.regulation.sensor_rules,
+            self._unusable,
+        )
 
     def _lender(self) -> AdaptiveHeatingThermostat | None:
         if not self._neighbour:

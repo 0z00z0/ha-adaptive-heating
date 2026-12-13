@@ -12,7 +12,8 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from _core import at
-from core.freshness import FreshnessRecord, when_it_reported
+from core.defaults import STANDARD
+from core.freshness import FreshnessRecord, floor_temperature, when_it_reported
 from core.sensors import SensorExclusion, read
 
 
@@ -120,6 +121,18 @@ class ARestartStampsEverySensorAtOnceTests(unittest.TestCase):
         reading = read(record.readings(["sensor.flat"], at(minutes=2)), at(minutes=2))
         self.assertEqual(excluded_as(reading, "sensor.flat"), SensorExclusion.STUCK)
 
+
+
+class AnUnavailableFloorProbeTests(unittest.TestCase):
+    def test_an_unavailable_floor_probe_reads_as_no_floor_at_once(self) -> None:
+        record = FreshnessRecord()
+        record.note("sensor.floor", 24.0, at(minutes=-4), at(minutes=-4))
+
+        answering = floor_temperature(record, "sensor.floor", at(), STANDARD, lambda _: False)
+        unavailable = floor_temperature(record, "sensor.floor", at(), STANDARD, lambda _: True)
+
+        self.assertEqual(answering, 24.0)
+        self.assertIsNone(unavailable)
 
 if __name__ == "__main__":
     unittest.main()

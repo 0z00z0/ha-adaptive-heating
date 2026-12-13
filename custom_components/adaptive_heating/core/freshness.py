@@ -8,11 +8,13 @@ the value moving.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from .defaults import STANDARD, Defaults
-from .sensors import SensorReading
+from .regulation import Regulation
+from .sensors import SensorReading, read
 
 
 def when_it_reported(
@@ -126,3 +128,19 @@ class FreshnessRecord:
             except (KeyError, TypeError, ValueError):
                 continue
         return record
+
+
+def floor_temperature(
+    record: FreshnessRecord,
+    floor_sensor: str,
+    as_at: datetime,
+    rules: Defaults | Regulation,
+    unusable: Callable[[str], bool],
+) -> float | None:
+    """The floor probe under the same verdicts as the air's, judged on its own.
+
+    A probe Home Assistant calls unavailable reads as none at once, as an air sensor does.
+    """
+    gone = frozenset({floor_sensor}) if unusable(floor_sensor) else frozenset()
+    readings = record.readings([floor_sensor], as_at, rules.sensor_freshness, gone)
+    return read(readings, as_at, rules).temperature

@@ -26,6 +26,9 @@ SET_LABELS = "set_labels"
 
 HOLDING_BEHAVIOURS = ("paced", "band")
 
+# Both drop a band set manually; reset also drops the measurements.
+BAND_LEARNING = ("resume", "reset")
+
 # What a mode is worth in a room with no reading at all, where another room takes a temperature.
 SWITCHED = ("on", "off")
 
@@ -180,6 +183,7 @@ ACTIONS: tuple[Action, ...] = (
         (
             Field("behaviour", "select", False, options=HOLDING_BEHAVIOURS),
             Field("band", "number", False, 0.1, 1.0, 0.1),
+            Field("band_learning", "select", False, options=BAND_LEARNING),
             Field("outdoor_shift_per_degree", "number", False, 0.0, 0.1, 0.001),
             Field("cycle_length", "duration"),
             Field("full_output_below", "number", False, 0.1, 10.0, 0.1),
@@ -215,7 +219,7 @@ ACTIONS: tuple[Action, ...] = (
     Action(MOVE_TO_AREA, (Field("area", "area", True),)),
 )
 
-# Called with no target. Both fields are label ids; an empty include label lets every candidate through.
+# Called with no target. Both fields are label ids; an empty include label finds no room.
 HOUSE_ACTIONS: tuple[Action, ...] = (
     Action(
         SET_LABELS,

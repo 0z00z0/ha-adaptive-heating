@@ -220,8 +220,15 @@ class RoomThermostat:
         if "left_out" in known:
             for slot in ROOM_SLOTS:
                 known.setdefault(slot, None)
+        # Before `band`, so a call carrying both ends locked at the typed value.
+        learning = fields.get("band_learning")
+        if learning is not None:
+            self.band_learning.clear()
+            if str(learning) == "reset":
+                self.band_learning.reset()
         if "band" in known:
             self.band_learning.set(float(known["band"]))  # type: ignore[arg-type]
+        if "band" in known or learning is not None:
             known["band"] = self.band_learning.in_force
         self.regulation = replace(self.regulation, **known)  # type: ignore[arg-type]
         return self.regulation

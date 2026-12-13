@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +18,9 @@ from .core.the_app import the_apps_slug
 SCRIPT = Path(__file__).parent / "frontend" / "adaptive-heating-room-card.js"
 URL = f"/{DOMAIN}/adaptive-heating-room-card.js"
 
+_LOGGER = logging.getLogger(__name__)
+_told_no_list = False
+
 
 async def async_register_the_card(hass: HomeAssistant) -> None:
     await hass.http.async_register_static_paths([StaticPathConfig(URL, str(SCRIPT), False)])
@@ -31,10 +35,20 @@ def websocket_the_app(
     hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
 ) -> None:
     """The app's slug, or None without a Supervisor or without the app."""
+    connection.send_result(msg["id"], {"slug": the_apps_slug(_installed(hass))})
+
+
+def _installed(hass: HomeAssistant) -> list[str]:
+    global _told_no_list
     try:
         from homeassistant.components.hassio import get_addons_list
-
-        installed = [addon["slug"] for addon in get_addons_list(hass)]
-    except Exception:  # No Supervisor, or not ready yet: the card says the app is missing.
-        installed = []
-    connection.send_result(msg["id"], {"slug": the_apps_slug(installed)})
+    except ImportError:
+        if not _told_no_list:
+            _told_no_list = True
+            _LOGGER.warning("This Home Assistant offers no list of apps, so the card cannot find the app")
+        return []
+    listed = get_addons_list(hass)
+    # None until the Supervisor's list has loaded, and on an installation without one.
+    if listed is None:
+        return []
+    return [addon["slug"] for addon in listed]

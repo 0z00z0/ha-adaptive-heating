@@ -19,6 +19,7 @@ from .core.setup import (
     every_heater,
     heaters_behind_old_thermostats,
     label_the_setup_offers,
+    label_to_reconfigure,
     labels_to_write,
     sensors_beside,
     without_an_area,
@@ -115,8 +116,13 @@ class AdaptiveHeatingConfigFlow(ConfigFlow, domain=DOMAIN):
             # No reload: the registry listener adds and removes rooms without one.
             return self.async_abort(reason="reconfigure_successful")
 
+        existing = [one.label_id for one in lr.async_get(self.hass).async_list_labels()]
         return await self._pick(
-            "reconfigure_rooms", include or HEATING_LABEL, user_input, finish, untick=True
+            "reconfigure_rooms",
+            label_to_reconfigure(include, existing),
+            user_input,
+            finish,
+            untick=True,
         )
 
     async def _pick(
