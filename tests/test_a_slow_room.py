@@ -86,6 +86,25 @@ class ASlowRoomTests(unittest.TestCase):
         self.assertAlmostEqual(lost.duty, 27.5 / (33.0 * 1.2))
         self.assertTrue(lost.reports_a_problem)
 
+    def test_the_longer_warm_up_figures_move_the_start_earlier_and_leave_the_model_alone(
+        self,
+    ) -> None:
+        def start(room: RoomThermostat):
+            room.set_target(18.0, at())
+            room.evaluate(at(), reading(18.0), 0.0)
+            return room.warm_room_by(21.0, at(hours=30), at()).starts_at
+
+        agreed = a_slow_room()
+        disagreeing = a_slow_room()
+        disagreeing.set_regulation(
+            warm_up_dead_time=timedelta(hours=3.9),
+            warm_up_lag=timedelta(hours=7.8),
+            warm_up_full_output_rise=33.0 / 1.3,
+        )
+
+        self.assertLess(start(disagreeing), start(agreed))
+        self.assertEqual(disagreeing.regulation.dead_time, timedelta(hours=3))
+
 
 if __name__ == "__main__":
     unittest.main()

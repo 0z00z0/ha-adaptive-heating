@@ -177,3 +177,31 @@ def changed(known: Iterable[str], now: Iterable[str]) -> tuple[tuple[str, ...], 
     before = set(known)
     after = set(now)
     return tuple(sorted(after - before)), tuple(sorted(before - after))
+
+
+def rearranged(known: Mapping[str, Room], now: Mapping[str, Room]) -> tuple[str, ...]:
+    """Rooms in both whose area, heaters or sensors moved, so each is told without a reload."""
+    return tuple(
+        sorted(
+            room_id for room_id, room in now.items() if room_id in known and known[room_id] != room
+        )
+    )
+
+
+def heaters_without_a_state(
+    entities: Iterable[Candidate], own_platform: str, include_label: str | None, exclude_label: str
+) -> tuple[str, ...]:
+    """Labelled heaters left out only for having no usable state, which a state listener lets in."""
+    return tuple(
+        sorted(
+            candidate.entity_id
+            for candidate in entities
+            if not candidate.available
+            and not candidate.hidden
+            and candidate.platform != own_platform
+            and candidate.domain in HEATER_DOMAINS
+            and include_label is not None
+            and include_label in candidate.labels
+            and exclude_label not in candidate.labels
+        )
+    )

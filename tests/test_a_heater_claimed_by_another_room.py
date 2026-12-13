@@ -13,10 +13,21 @@ import unittest
 
 from _core import COMPONENT
 from core.reasons import REFUSAL_WORDS, NotHeating
-from core.setup import heater_already_claimed
+from core.setup import driven_elsewhere, heater_already_claimed, one_of_our_rooms
 
 
 class AHeaterBelongsToOneRoomTests(unittest.TestCase):
+    def test_a_heater_another_integrations_thermostat_names_is_reported_and_no_other(self) -> None:
+        generic = {"name": "Panel", "heater": "switch.panel", "target_sensor": "sensor.stue"}
+        better = {"heater": [{"trv": "climate.trv", "integration": "zha"}]}
+
+        self.assertEqual(
+            driven_elsewhere(
+                ["switch.panel", "switch.oven", "climate.trv"], [generic, better, "switch.hall", None]
+            ),
+            ("switch.panel", "climate.trv"),
+        )
+
     def test_a_heater_another_room_already_drives_is_refused_and_names_that_room(self) -> None:
         taken = heater_already_claimed(
             ["switch.panel", "switch.oven"],
@@ -41,6 +52,15 @@ class AHeaterBelongsToOneRoomTests(unittest.TestCase):
 
     def test_the_same_heater_twice_in_one_room_is_not_a_clash(self) -> None:
         self.assertIsNone(heater_already_claimed(["switch.panel", "switch.panel"], {}))
+
+    def test_one_of_this_integrations_own_thermostats_is_refused_as_a_heater(self) -> None:
+        platforms = {"climate.stue": "adaptive_heating", "climate.panel": "generic_thermostat"}
+
+        self.assertEqual(
+            one_of_our_rooms(["climate.panel", "climate.stue"], platforms, "adaptive_heating"),
+            "climate.stue",
+        )
+        self.assertIsNone(one_of_our_rooms(["climate.panel"], platforms, "adaptive_heating"))
 
 
 class TheWordsTheHouseIsSetUpWithTests(unittest.TestCase):

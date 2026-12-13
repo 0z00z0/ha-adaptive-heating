@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import unittest
+from datetime import timedelta
 
 from _core import at
 from core.reasons import NotHeating
@@ -50,6 +51,17 @@ class WindowTests(unittest.TestCase):
             at(minutes=12), room(17.0, 12), None, WindowState.QUIET
         )
         self.assertTrue(gone_quiet.heating)
+
+    def test_the_rooms_own_window_delay_replaces_the_standard_two_minutes(self) -> None:
+        self.thermostat.set_regulation(window_delay=timedelta(minutes=10))
+        self.thermostat.evaluate(at(minutes=1), room(17.0, 1), None, WindowState.OPEN)
+        still_heating = self.thermostat.evaluate(
+            at(minutes=6), room(17.0, 6), None, WindowState.OPEN
+        )
+        self.assertTrue(still_heating.heating)
+
+        stopped = self.thermostat.evaluate(at(minutes=11), room(17.0, 11), None, WindowState.OPEN)
+        self.assertFalse(stopped.heating)
 
 
 if __name__ == "__main__":

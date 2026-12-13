@@ -72,5 +72,297 @@
       "single_instance_allowed": "Adaptive Heating er allerede satt opp.",
       "reconfigure_successful": "Rommene er oppdatert."
     }
+  },
+  "entity": {
+    "climate": {
+      "room": {
+        "state_attributes": {
+          "preset_mode": {
+            "state": {
+              "planned_to_arrive": "Planlagt ankomst",
+              "on_the_way": "På vei hjem",
+              "temporarily_away": "Borte en stund"
+            }
+          }
+        }
+      }
+    },
+    "sensor": {
+      "not_heating_because": {
+        "name": "Årsak",
+        "state": {
+          "room_is_switched_off": "Slått av",
+          "window_is_open": "Vindu åpent",
+          "no_temperature_reading": "Ingen måling",
+          "at_temperature": "Har nådd temperaturen",
+          "pacing_the_cycle": "Venter i syklusen",
+          "relay_guard_is_holding": "Reléet hviler",
+          "the_mode_says_off": "Av i denne modusen",
+          "the_room_has_no_reading": "Rommet har ingen føler",
+          "the_heater_is_not_answering": "Varmekilden svarer ikke",
+          "the_heater_belongs_to_another_room": "Varmekilden styres fra et annet rom",
+          "the_heater_is_a_room": "Varmekilden er et rom",
+          "floor_at_its_limit": "Gulvet er på grensen"
+        }
+      }
+    }
+  },
+  "issues": {
+    "heater_drew_nothing": {
+      "title": "Varmekilden bruker ikke strøm",
+      "description": "{room} er slått på, men bruker ingen strøm."
+    },
+    "relay_stuck_closed": {
+      "title": "Reléet har hengt seg opp",
+      "description": "{room} bruker strøm selv om reléet er slått av."
+    },
+    "thermostat_drew_power": {
+      "title": "Termostaten bruker strøm",
+      "description": "{room} bruker strøm selv om den er slått av."
+    }
+  },
+  "selector": {
+    "holding_behaviour": {
+      "options": {
+        "paced": "Fordelt over syklusen",
+        "band": "Av og på ved grensene"
+      }
+    },
+    "band_learning": {
+      "options": {
+        "resume": "Mål det på nytt",
+        "reset": "Begynn helt forfra"
+      }
+    },
+    "switched": {
+      "options": {
+        "on": "På",
+        "off": "Av"
+      }
+    },
+    "frost_limit": {
+      "options": {
+        "on": "Frosttemperaturen gjelder",
+        "off": "Ingen grense"
+      }
+    },
+    "room_type": {
+      "options": {
+        "fast": "Rask",
+        "slow": "Treg"
+      }
+    },
+    "slow_model": {
+      "options": {
+        "learning": "Lærer",
+        "learnt": "Lært"
+      }
+    }
+  },
+  "services": {
+    "warm_room_by": {
+      "name": "Varm opp rommet til et klokkeslett",
+      "description": "Starter tidsnok til å nå temperaturen i tide. Varmer for fullt fram til da.",
+      "fields": {
+        "temperature": {
+          "name": "Temperatur",
+          "description": "Temperaturen rommet skal nå."
+        },
+        "by_time": {
+          "name": "Klar til",
+          "description": "Når temperaturen skal være nådd. Et klokkeslett alene betyr neste gang det inntreffer."
+        }
+      }
+    },
+    "hold_temperature": {
+      "name": "Hold rommet på en temperatur",
+      "description": "Holder temperaturen så lenge som valgt, og går så tilbake til rommets måltemperatur.",
+      "fields": {
+        "temperature": {
+          "name": "Temperatur",
+          "description": "Temperaturen som skal holdes."
+        },
+        "duration": {
+          "name": "Hvor lenge",
+          "description": "Hvor lenge temperaturen holdes."
+        }
+      }
+    },
+    "set_warming_rate": {
+      "name": "Angi hvor fort rommet varmes opp",
+      "description": "Brukes til å beregne når oppvarmingen må starte for å bli ferdig i tide.",
+      "fields": {
+        "degrees_per_hour": {
+          "name": "Grader i timen",
+          "description": "Hvor fort temperaturen stiger."
+        },
+        "measured_at_outdoor": {
+          "name": "Målt ved",
+          "description": "Utetemperaturen da farten ble målt."
+        }
+      }
+    },
+    "set_regulation": {
+      "name": "Angi hvordan rommet reguleres",
+      "description": "Innstillingene rommet reguleres etter, til de endres.",
+      "fields": {
+        "behaviour": {
+          "name": "Regulering",
+          "description": "Fordelt over syklusen varmer en del av hver syklus. Av og på ved grensene slår av og på ved kantene av slingringsmonnet."
+        },
+        "band": {
+          "name": "Slingringsmonn",
+          "description": "Hvor langt rommet kan avvike fra måltemperaturen til hver side. En verdi som settes her, låses."
+        },
+        "band_learning": {
+          "name": "Måling av slingringsmonn",
+          "description": "Fjerner et slingringsmonn som er satt manuelt. Begynn helt forfra fjerner også målingene."
+        },
+        "outdoor_shift_per_degree": {
+          "name": "Tillegg for utetemperatur",
+          "description": "Ekstra effekt per grad måltemperaturen ligger over utetemperaturen."
+        },
+        "cycle_length": {
+          "name": "Syklustid",
+          "description": "Hvor lang én syklus er, minst ett minutt."
+        },
+        "full_output_below": {
+          "name": "Full effekt under",
+          "description": "Hvor langt under måltemperaturen rommet varmes for fullt."
+        },
+        "shortest_time_between_relay_changes": {
+          "name": "Korteste tid mellom omslag",
+          "description": "Skåner reléets kontakter. Går foran slingringsmonnet."
+        },
+        "switched": {
+          "name": "Av eller på",
+          "description": "Av eller på for et rom uten temperaturmåling. Ovnens egen termostat holder temperaturen."
+        },
+        "sensor_freshness": {
+          "name": "Hvor lenge en måling gjelder",
+          "description": "Hvor lenge en måling kan brukes."
+        },
+        "stuck_reading": {
+          "name": "Måling som står stille",
+          "description": "Hvor lenge en måling kan stå uendret før føleren holdes utenfor."
+        },
+        "sensor_spread": {
+          "name": "Avvik mellom følere",
+          "description": "Hvor langt en måling kan ligge fra de andre i samme rom."
+        },
+        "window_delay": {
+          "name": "Ventetid for vindu",
+          "description": "Hvor lenge et vindu må stå åpent, eller lukket, før rommet stopper eller fortsetter."
+        },
+        "heaters": {
+          "name": "Varmekilder",
+          "description": "Rommets varmekilder. Erstatter det som ble funnet."
+        },
+        "temperature_sensors": {
+          "name": "Temperaturfølere",
+          "description": "Rommets følere. Erstatter det som ble funnet."
+        },
+        "window_sensor": {
+          "name": "Vindusføler",
+          "description": "Varmen stopper mens denne melder åpent. Tom tekst fjerner den."
+        },
+        "power_sensor": {
+          "name": "Effektmåler",
+          "description": "Bekrefter at varmekilden faktisk gikk. Tom tekst fjerner den."
+        },
+        "neighbour": {
+          "name": "Lån målingen fra",
+          "description": "Brukes bare der rommet ikke har egen føler. Tom tekst fjerner den."
+        },
+        "outdoor_sensor": {
+          "name": "Uteføler",
+          "description": "Bestemmer hvor hardt rommet varmer for å holde temperaturen. Tom tekst fjerner den."
+        },
+        "frost_temperature": {
+          "name": "Frosttemperatur",
+          "description": "Det termostaten stilles på når rommet mangler måling eller hviler mellom oppvarminger."
+        },
+        "frost_limit": {
+          "name": "Frostgrense",
+          "description": "Av lar bare termostatens egen laveste innstilling gjelde."
+        },
+        "room_type": {
+          "name": "Romtype",
+          "description": "Treg holder et rom der varmen kommer fram flere timer senere."
+        },
+        "slow_model": {
+          "name": "Modell for treg varme",
+          "description": "Lært styrer etter modellen. Lærer styrer etter slingringsmonnet."
+        },
+        "dead_time": {
+          "name": "Forsinkelse",
+          "description": "Hvor lang tid det tar før varmen merkes i lufta."
+        },
+        "lag": {
+          "name": "Treghet",
+          "description": "Hvor sakte lufta deretter følger etter."
+        },
+        "full_output_rise": {
+          "name": "Stigning ved full effekt",
+          "description": "Hvor mye over utetemperaturen full effekt holder lufta."
+        },
+        "warm_up_dead_time": {
+          "name": "Forsinkelse ved oppvarming",
+          "description": "Brukes til å beregne når en oppvarming starter. Forsinkelse gjelder der den mangler."
+        },
+        "warm_up_lag": {
+          "name": "Treghet ved oppvarming",
+          "description": "Brukes til å beregne når en oppvarming starter. Treghet gjelder der den mangler."
+        },
+        "warm_up_full_output_rise": {
+          "name": "Stigning ved full effekt ved oppvarming",
+          "description": "Brukes til å beregne når en oppvarming starter. Stigning ved full effekt gjelder der den mangler."
+        },
+        "floor_sensor": {
+          "name": "Gulvføler",
+          "description": "Holder gulvet i et tregt rom under grensen. Tom tekst fjerner den."
+        },
+        "floor_limit": {
+          "name": "Grense for gulvet",
+          "description": "Det varmeste gulvet kan bli."
+        },
+        "floor_rise_per_degree": {
+          "name": "Gulvets stigning per grad",
+          "description": "Hvor mye varmere gulvet er enn lufta, per grad lufta er varmere enn ute."
+        },
+        "left_out": {
+          "name": "Holdt utenfor",
+          "description": "Styres eller leses aldri, selv om de blir funnet."
+        }
+      }
+    },
+    "return_to_target": {
+      "name": "Sett rommet tilbake til måltemperaturen",
+      "description": "Avslutter oppvarming og tidsbestemt hold. Rommet holder sist valgte temperatur."
+    },
+    "move_to_area": {
+      "name": "Flytt rommet til et annet område",
+      "description": "Beholder termostat, historikk og det som er lært. Varmekildene hentes fra det nye området. Avvises hvis området allerede har et rom.",
+      "fields": {
+        "area": {
+          "name": "Område",
+          "description": "Området rommet flyttes til."
+        }
+      }
+    },
+    "set_labels": {
+      "name": "Angi etikettene som finner rommene",
+      "description": "Etikettene som finner rom og holder enheter utenfor. Sendes fra appen, under fanen Hus.",
+      "fields": {
+        "include_label": {
+          "name": "Etikett for rom",
+          "description": "Etiketten en varmekilde eller temperaturføler har. Tom finner ingen."
+        },
+        "exclude_label": {
+          "name": "Etikett for unntak",
+          "description": "Etiketten som holder en enhet eller et område utenfor, uansett hva annet det har."
+        }
+      }
+    }
   }
 }

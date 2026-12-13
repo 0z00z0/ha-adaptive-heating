@@ -101,6 +101,7 @@
           "the_room_has_no_reading": "Room has no sensor",
           "the_heater_is_not_answering": "Heater not answering",
           "the_heater_belongs_to_another_room": "Heater driven elsewhere",
+          "the_heater_is_a_room": "Heater is a room",
           "floor_at_its_limit": "Floor at its limit"
         }
       }
@@ -223,7 +224,7 @@
         },
         "cycle_length": {
           "name": "Cycle length",
-          "description": "How long one paced cycle lasts."
+          "description": "How long one paced cycle lasts, at least one minute."
         },
         "full_output_below": {
           "name": "Full output below",
@@ -249,9 +250,9 @@
           "name": "Sensor spread",
           "description": "How far a reading may sit from the others in its room."
         },
-        "freshness_record_retention": {
-          "name": "Keep sensor records for",
-          "description": "How long a quiet sensor is remembered."
+        "window_delay": {
+          "name": "Window delay",
+          "description": "How long a window stays open, or closed, before the room stops or resumes."
         },
         "heaters": {
           "name": "Heaters",
@@ -263,19 +264,19 @@
         },
         "window_sensor": {
           "name": "Window sensor",
-          "description": "Heating stops while this says open."
+          "description": "Heating stops while this says open. Empty text clears it."
         },
         "power_sensor": {
           "name": "Power meter",
-          "description": "Confirms the heater actually ran."
+          "description": "Confirms the heater actually ran. Empty text clears it."
         },
         "neighbour": {
           "name": "Borrow the reading from",
-          "description": "Used only where the room has no sensor of its own."
+          "description": "Used only where the room has no sensor of its own. Empty text clears it."
         },
         "outdoor_sensor": {
           "name": "Outdoor sensor",
-          "description": "Sets how hard the room fires while it holds."
+          "description": "Sets how hard the room fires while it holds. Empty text clears it."
         },
         "frost_temperature": {
           "name": "Frost temperature",
@@ -305,9 +306,21 @@
           "name": "Rise at full output",
           "description": "How far above outdoors full output holds the air."
         },
+        "warm_up_dead_time": {
+          "name": "Dead time for a warm-up",
+          "description": "Plans a warm-up's start. Dead time where left out."
+        },
+        "warm_up_lag": {
+          "name": "Lag for a warm-up",
+          "description": "Plans a warm-up's start. Lag where left out."
+        },
+        "warm_up_full_output_rise": {
+          "name": "Rise at full output for a warm-up",
+          "description": "Plans a warm-up's start. Rise at full output where left out."
+        },
         "floor_sensor": {
           "name": "Floor sensor",
-          "description": "Keeps a Slow room's floor under its limit."
+          "description": "Keeps a Slow room's floor under its limit. Empty text clears it."
         },
         "floor_limit": {
           "name": "Floor limit",

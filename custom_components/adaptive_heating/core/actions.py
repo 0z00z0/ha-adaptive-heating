@@ -12,6 +12,8 @@ from datetime import datetime, time, timedelta
 
 import voluptuous as vol
 
+from .defaults import STANDARD
+
 WARM_ROOM_BY = "warm_room_by"
 HOLD_TEMPERATURE = "hold_temperature"
 SET_WARMING_RATE = "set_warming_rate"
@@ -78,11 +80,20 @@ def as_duration(value: object) -> timedelta:
     raise vol.Invalid("not a duration")
 
 
+# What a single-entity slot is sent to clear it: a field left out keeps what the room holds.
+NO_ENTITY = ""
+
+
 def as_entity_id(value: object) -> str:
-    """One entity id. Checked here, because this table imports nothing from Home Assistant."""
+    """One entity id, or the empty text that clears the slot.
+
+    Checked here, because this table imports nothing from Home Assistant.
+    """
+    if value == NO_ENTITY:
+        return NO_ENTITY
     if isinstance(value, str) and value.count(".") == 1 and all(value.split(".")):
         return value
-    raise vol.Invalid("wanted one entity id, like switch.panel")
+    raise vol.Invalid("wanted one entity id, like switch.panel, or empty to clear it")
 
 
 def as_label_id(value: object) -> str:
@@ -99,6 +110,15 @@ def as_area_id(value: object) -> str:
     if isinstance(value, str) and value.strip():
         return value.strip()
     raise vol.Invalid("wanted an area id, like living_room")
+
+
+def at_least(shortest: timedelta) -> object:
+    def check(value: timedelta) -> timedelta:
+        if value < shortest:
+            raise vol.Invalid(f"wanted at least {int(shortest.total_seconds())} seconds")
+        return value
+
+    return check
 
 
 def as_entity_ids(value: object) -> list[str]:
@@ -124,7 +144,9 @@ class Field:
         if self.kind == "time":
             return as_datetime
         if self.kind == "duration":
-            return as_duration
+            if self.minimum is None:
+                return as_duration
+            return vol.All(as_duration, at_least(timedelta(seconds=self.minimum)))
         if self.kind == "select":
             return vol.In(self.options)
         if self.kind == "entity":
@@ -185,14 +207,17 @@ ACTIONS: tuple[Action, ...] = (
             Field("band", "number", False, 0.1, 1.0, 0.1),
             Field("band_learning", "select", False, options=BAND_LEARNING),
             Field("outdoor_shift_per_degree", "number", False, 0.0, 0.1, 0.001),
-            Field("cycle_length", "duration"),
+            # Zero would divide by nothing at every evaluation.
+            Field(
+                "cycle_length", "duration", minimum=STANDARD.shortest_cycle_length.total_seconds()
+            ),
             Field("full_output_below", "number", False, 0.1, 10.0, 0.1),
             Field("shortest_time_between_relay_changes", "duration"),
             Field("switched", "select", False, options=SWITCHED),
             Field("sensor_freshness", "duration"),
             Field("stuck_reading", "duration"),
             Field("sensor_spread", "number", False, 0.1, 10.0, 0.1),
-            Field("freshness_record_retention", "duration"),
+            Field("window_delay", "duration"),
             # A named slot is that slot's whole set, and the registry read is not consulted for it.
             Field("heaters", "entities"),
             Field("temperature_sensors", "entities"),
@@ -208,6 +233,10 @@ ACTIONS: tuple[Action, ...] = (
             Field("dead_time", "duration"),
             Field("lag", "duration"),
             Field("full_output_rise", "number", False, 1.0, 200.0, 0.1),
+            # A warm-up's start only, longer while the newest fit disagrees.
+            Field("warm_up_dead_time", "duration"),
+            Field("warm_up_lag", "duration"),
+            Field("warm_up_full_output_rise", "number", False, 1.0, 200.0, 0.1),
             Field("floor_sensor", "entity"),
             Field("floor_limit", "number", False, 15.0, 40.0, 0.5),
             Field("floor_rise_per_degree", "number", False, 0.0, 5.0, 0.01),

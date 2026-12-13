@@ -27,6 +27,35 @@ def heater_already_claimed(
     return None
 
 
+def driven_elsewhere(heaters: Iterable[str], other_setups: Iterable[object]) -> tuple[str, ...]:
+    """The heaters another integration's thermostat names anywhere in its own setup."""
+    named: set[str] = set()
+
+    def collect(value: object) -> None:
+        if isinstance(value, str):
+            named.add(value)
+        elif isinstance(value, Mapping):
+            for inner in value.values():
+                collect(inner)
+        elif isinstance(value, (list, tuple, set, frozenset)):
+            for inner in value:
+                collect(inner)
+
+    for setup in other_setups:
+        collect(setup)
+    return tuple(heater for heater in heaters if heater in named)
+
+
+def one_of_our_rooms(
+    heaters: Iterable[str], platform_of: Mapping[str, str | None], own_platform: str
+) -> str | None:
+    """The first named heater that is one of this integration's own thermostats, a room itself."""
+    for heater in heaters:
+        if platform_of.get(heater) == own_platform:
+            return heater
+    return None
+
+
 def without_an_area(
     picked: Iterable[str], area_of: Mapping[str, str | None]
 ) -> list[str]:

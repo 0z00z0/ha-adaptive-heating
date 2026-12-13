@@ -46,6 +46,32 @@ class TheRelayStateReachesTheDecisionTests(unittest.TestCase):
         self.assertTrue(again.relay_closed)
         self.assertTrue(again.changed)
 
+    def test_a_relay_that_never_takes_a_command_is_tried_less_often_and_counts_as_not_responding(
+        self,
+    ) -> None:
+        loop = HeaterLoop("switch.panel")
+        regulation = Regulation()
+        held_off = RelayObservation(False, at(minutes=-60))
+        sent: list[float] = []
+
+        for minute in range(0, 120):
+            decision = loop.evaluate(
+                at(minutes=minute), 18.0, 21.0, -10.0, regulation, observed=held_off
+            )
+            if decision.changed:
+                sent.append(minute)
+
+        # The first two a guard apart, then each wait doubles: 5, 10, 20, 40 minutes.
+        self.assertEqual([0, 5, 15, 35, 75], sent)
+        self.assertEqual(4, loop.untaken)
+
+        # The relay taking it ends the count.
+        loop.evaluate(
+            at(minutes=121), 18.0, 21.0, -10.0, regulation,
+            observed=RelayObservation(True, at(minutes=121)),
+        )
+        self.assertEqual(0, loop.untaken)
+
     def test_a_switch_whose_state_is_unknown_is_never_fought(self) -> None:
         """Upstream's first guard: an unavailable relay is left alone rather than corrected."""
         loop = HeaterLoop("switch.panel")
@@ -64,6 +90,18 @@ class TheRelayStateReachesTheDecisionTests(unittest.TestCase):
 
         self.assertTrue(quiet.relay_closed)
         self.assertFalse(quiet.changed)
+
+    def test_a_heater_that_takes_no_command_is_counted_as_not_responding(self) -> None:
+        thermostat = RoomThermostat("stue", ["switch.stue"])
+        thermostat.set_target(21.0, at())
+        held_off = {"switch.stue": RelayObservation(False, at(minutes=-60))}
+
+        for minute in (0, 6, 7):
+            thermostat.evaluate(
+                at(minutes=minute), a_reading(18.0, minute), outdoor=-10.0, relays=held_off
+            )
+
+        self.assertEqual(1, thermostat.heaters_not_answering)
 
     def test_a_heater_found_on_in_a_room_that_heats_nothing_is_switched_off(self) -> None:
         thermostat = RoomThermostat("stue", ["switch.stue"])

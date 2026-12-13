@@ -34,6 +34,9 @@ class NotHeating(StrEnum):
     # What a named heater set is refused with where another room already drives one of its heaters.
     THE_HEATER_BELONGS_TO_ANOTHER_ROOM = "the_heater_belongs_to_another_room"
 
+    # What a named heater set is refused with where one of them is one of this integration's rooms.
+    THE_HEATER_IS_A_ROOM = "the_heater_is_a_room"
+
 
 # Only the reasons an action is refused with. A `Refused` raised with any other reason has no
 # sentence to answer under, and a test holds this table to the raise sites.
@@ -41,6 +44,7 @@ REFUSAL_WORDS: dict[NotHeating, str] = {
     NotHeating.ROOM_IS_SWITCHED_OFF: "The room is switched off.",
     NotHeating.THE_ROOM_HAS_NO_READING: "The room has no temperature reading.",
     NotHeating.THE_HEATER_BELONGS_TO_ANOTHER_ROOM: "Another room already drives that heater.",
+    NotHeating.THE_HEATER_IS_A_ROOM: "That heater is an Adaptive Heating room itself.",
 }
 
 

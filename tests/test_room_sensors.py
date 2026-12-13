@@ -6,7 +6,7 @@ import unittest
 
 from _core import at
 from core.freshness import FreshnessRecord
-from core.sensors import SensorExclusion, SensorReading, read
+from core.sensors import SensorExclusion, SensorReading, out_of_range, read
 
 
 def sensor(name: str, temperature: float, reported: float = 0.0, moved: float = 0.0):
@@ -18,6 +18,12 @@ def excluded_as(reading, sensor_id: str) -> SensorExclusion:
 
 
 class RoomSensorTests(unittest.TestCase):
+    def test_a_reading_outside_minus_40_to_50_counts_as_no_reading(self) -> None:
+        self.assertEqual(
+            [out_of_range(state) for state in ("-40.1", "-40", "21.5", "50", "50.1", "127.68", "on")],
+            [True, False, False, False, True, True, False],
+        )
+
     def test_a_quiet_sensor_leaves_the_average_and_the_other_carries_the_room(self) -> None:
         reading = read(
             [sensor("a", 20.0, reported=-90), sensor("b", 21.0, reported=-5, moved=-5)],

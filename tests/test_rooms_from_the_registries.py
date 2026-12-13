@@ -10,7 +10,15 @@ from __future__ import annotations
 import unittest
 
 import _core  # noqa: F401 - puts the component's folder on the path
-from core.rooms import Candidate, Room, changed, named_or_discovered, rooms
+from core.rooms import (
+    Candidate,
+    Room,
+    changed,
+    heaters_without_a_state,
+    named_or_discovered,
+    rearranged,
+    rooms,
+)
 
 HEATING = "heating"
 EXCLUDED = "adaptive_exclude"
@@ -192,6 +200,32 @@ class WhatANamedSlotReplacesTests(unittest.TestCase):
     def test_a_named_empty_list_means_no_heaters_rather_than_falling_back(self) -> None:
         self.assertEqual(named_or_discovered((), ["switch.stue"]), [])
 
+
+
+class AHeaterJoinsWithoutAReloadTests(unittest.TestCase):
+    def test_a_heater_labelled_inside_a_standing_room_marks_that_room_and_no_other(self) -> None:
+        areas: dict[str, set[str]] = {"stue": set(), "bad": set()}
+        stue, bad = heater("switch.stue", "stue"), heater("switch.bad", "bad")
+        before = house(areas, [stue, bad])
+        after = house(areas, [stue, heater("switch.oven", "stue"), bad])
+
+        self.assertEqual(rearranged(before, after), ("stue",))
+
+    def test_only_a_labelled_heater_with_no_usable_state_is_waited_for(self) -> None:
+        waiting = heaters_without_a_state(
+            [
+                heater("switch.stue", "stue", available=False),
+                heater("switch.bad", "bad"),
+                heater("switch.loft", "loft", available=False, hidden=True),
+                sensor("sensor.stue", "stue", available=False),
+                Candidate("switch.gang", "gang", frozenset(), "shelly", available=False),
+            ],
+            OURS,
+            HEATING,
+            EXCLUDED,
+        )
+
+        self.assertEqual(waiting, ("switch.stue",))
 
 if __name__ == "__main__":
     unittest.main()

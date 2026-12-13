@@ -153,6 +153,12 @@ class HeaterLoop(RemembersHoldingDuties):
         self.last_change_at: datetime | None = None
         self.cycle_started_at: datetime | None = None
         self.blind_since: datetime | None = None
+        # The same command sent again before the relay showed the last one, in a row. Each doubles
+        # the wait before the next, up to the cap, so a heater held off at the wall is not
+        # commanded every guard period for ever.
+        self.untaken = 0
+        self._commanded: bool | None = None
+        self._commanded_at: datetime | None = None
         self._start_remembering()
 
     def see(self, observed: RelayObservation | None) -> None:
@@ -164,6 +170,9 @@ class HeaterLoop(RemembersHoldingDuties):
         """
         if observed is None or observed.closed is None:
             return
+        if observed.closed == self._commanded:
+            self.untaken = 0
+            self._commanded = None
         self.relay_closed = observed.closed
         if observed.since is not None:
             self.last_change_at = observed.since
@@ -175,8 +184,21 @@ class HeaterLoop(RemembersHoldingDuties):
         self.cycle_started_at = None
         self.blind_since = None
         if changed:
-            self.last_change_at = now
+            self._command(False, now)
         return LoopDecision(False, 0.0, 0.0, Stage.NOT_HEATING, None, False, changed)
+
+    def _command(self, closed: bool, now: datetime) -> None:
+        self.last_change_at = now
+        self._commanded = closed
+        self._commanded_at = now
+
+    def _backing_off(self, now: datetime, regulation: Regulation) -> bool:
+        if self._commanded_at is None:
+            return False
+        wait = regulation.shortest_time_between_relay_changes * 2 ** min(
+            self.untaken, self._defaults.relay_backoff_doublings
+        )
+        return now - self._commanded_at < wait
 
     def evaluate(
         self,
@@ -322,10 +344,11 @@ class HeaterLoop(RemembersHoldingDuties):
             )
 
         # The shortest time between changes protects the relay's contacts and overrides the band.
+        retry = self._commanded == wanted
         if (
             self.last_change_at is not None
             and now - self.last_change_at < regulation.shortest_time_between_relay_changes
-        ):
+        ) or (retry and self._backing_off(now, regulation)):
             # The guard decides what the room delivers here, so the relay's own state is the figure.
             return LoopDecision(
                 self.relay_closed,
@@ -337,8 +360,10 @@ class HeaterLoop(RemembersHoldingDuties):
                 False,
             )
 
+        if retry:
+            self.untaken += 1
         self.relay_closed = wanted
-        self.last_change_at = now
+        self._command(wanted, now)
         return LoopDecision(
             wanted,
             duty,

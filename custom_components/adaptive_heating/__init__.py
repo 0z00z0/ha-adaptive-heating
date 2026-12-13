@@ -17,6 +17,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import label_registry as lr
+from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.helpers.service import async_register_platform_entity_service
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
@@ -40,7 +41,7 @@ from .core.identity import (
     moved,
     refuse_move,
 )
-from .core.rooms import Candidate, Room, changed, rooms
+from .core.rooms import Candidate, Room, changed, heaters_without_a_state, rearranged, rooms
 from .core.setup import labels_after_the_call
 from .room_card import async_register_the_card
 
@@ -72,6 +73,7 @@ class House:
     add_a_reason: Callable[[Room], None] | None = None
     # The room's reason sensor, keyed by room id: the loop tells it, and a room going away removes it.
     reason_sensors: dict[str, Any] = field(default_factory=dict)
+    stop_waiting_for_states: Callable[[], None] | None = None
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -156,6 +158,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await _follow_the_device(hass, entry, event.data["device_id"])
 
     entry.async_on_unload(hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, a_device_moved))
+    _wait_for_heaters_without_a_state(hass, entry)
+    entry.async_on_unload(lambda: _stop_waiting(house))
     return True
 
 
@@ -291,12 +295,10 @@ async def _follow_the_registries(hass: HomeAssistant, entry: ConfigEntry) -> Non
     """A room appears, leaves or changes area without the entry reloading, so no other room loses its state."""
     house: House = entry.runtime_data
     now = await _resolve_and_keep(hass, house)
+    _wait_for_heaters_without_a_state(hass, entry)
     new, gone = changed(house.rooms, now)
-    elsewhere = [
-        room_id
-        for room_id, room in now.items()
-        if room_id in house.rooms and house.rooms[room_id].area_id != room.area_id
-    ]
+    # An area move, or a heater or sensor labelled or unlabelled inside a standing room.
+    elsewhere = rearranged(house.rooms, now)
     if not new and not gone and not elsewhere:
         return
     house.rooms = now
@@ -317,3 +319,34 @@ async def _follow_the_registries(hass: HomeAssistant, entry: ConfigEntry) -> Non
             house.add_a_room(now[room_id])
         if house.add_a_reason is not None:
             house.add_a_reason(now[room_id])
+
+
+def _stop_waiting(house: House) -> None:
+    if house.stop_waiting_for_states is not None:
+        house.stop_waiting_for_states()
+        house.stop_waiting_for_states = None
+
+
+@callback
+def _wait_for_heaters_without_a_state(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """A labelled heater with no usable state joins once one arrives, with no registry change."""
+    house: House = entry.runtime_data
+    _stop_waiting(house)
+    devices = dr.async_get(hass)
+    waiting = heaters_without_a_state(
+        [_candidate(hass, devices, known) for known in er.async_get(hass).entities.values()],
+        DOMAIN,
+        house.include_label,
+        house.exclude_label,
+    )
+    if not waiting:
+        return
+
+    async def a_state_arrived(event: Event) -> None:
+        state = event.data.get("new_state")
+        if state is not None and state.state not in UNUSABLE:
+            await _follow_the_registries(hass, entry)
+
+    house.stop_waiting_for_states = async_track_state_change_event(
+        hass, list(waiting), a_state_arrived
+    )

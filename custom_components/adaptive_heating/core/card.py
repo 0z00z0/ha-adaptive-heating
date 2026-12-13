@@ -58,6 +58,8 @@ ATTR_SWITCHED: Final = "switched"
 # Lighting's lamp count and lamps not responding, under heating's names, which the room event carries.
 ATTR_HEATER_COUNT: Final = "heater_count"
 ATTR_HEATERS_NOT_RESPONDING: Final = "heaters_not_responding"
+# Heaters another integration's thermostat drives as well.
+ATTR_DRIVEN_ELSEWHERE: Final = "driven_elsewhere"
 
 # The lowest a thermostat underneath accepts, which a night setback is never planned below.
 ATTR_THERMOSTAT_MINIMUM: Final = "thermostat_minimum"
@@ -110,6 +112,7 @@ EVERY_ATTRIBUTE: Final = frozenset(
         ATTR_FAULT,
         ATTR_HEATER_COUNT,
         ATTR_HEATERS_NOT_RESPONDING,
+        ATTR_DRIVEN_ELSEWHERE,
         ATTR_THERMOSTAT_MINIMUM,
         ATTR_ROOM_TYPE,
         ATTR_SLOW_MODEL,
@@ -159,6 +162,7 @@ def attributes(
     outdoor: float | None,
     has_a_power_meter: bool,
     include_label: str = "",
+    driven_by_others: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     warm_up = thermostat.warm_up
     has_a_duty = decision is not None and decision.has_a_duty
@@ -216,6 +220,7 @@ def attributes(
         ATTR_HEATER_COUNT: len(thermostat.loops),
         ATTR_HEATERS_NOT_RESPONDING: None if decision is None
         else thermostat.heaters_not_answering,
+        ATTR_DRIVEN_ELSEWHERE: list(driven_by_others),
         ATTR_THERMOSTAT_MINIMUM: thermostat.thermostat_minimum,
         ATTR_ROOM_TYPE: str(regulation.room_type),
         ATTR_SLOW_MODEL: None if not slow

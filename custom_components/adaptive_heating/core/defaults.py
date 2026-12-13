@@ -26,10 +26,12 @@ class Defaults:
 
     # Everything below is chosen here rather than stated in the specification.
     cycle_length: timedelta = timedelta(minutes=15)
+    shortest_cycle_length: timedelta = timedelta(minutes=1)
     full_output_below: float = 1.5
     shortest_time_between_relay_changes: timedelta = timedelta(minutes=5)
-    window_delay_to_stop: timedelta = timedelta(minutes=2)
-    window_delay_to_resume: timedelta = timedelta(minutes=2)
+    # A relay that takes no command waits at most 2**4 guard periods, 80 minutes, between tries.
+    relay_backoff_doublings: int = 4
+    window_delay: timedelta = timedelta(minutes=2)
     freshness_record_retention: timedelta = timedelta(days=7)
     coldest_outdoor_window: timedelta = timedelta(days=1)
 

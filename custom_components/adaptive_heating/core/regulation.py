@@ -60,12 +60,12 @@ class Regulation:
     # a room, so a room whose sensors have merely gone quiet still repeats its holding duty.
     switched: Switched | None = None
 
-    # What governs the room's own sensors. The reading rules take the first three and the freshness
-    # record the fourth.
+    # What governs the room's own sensors.
     sensor_freshness: timedelta = STANDARD.sensor_freshness
     stuck_reading: timedelta = STANDARD.stuck_reading
     sensor_spread: float = STANDARD.sensor_spread
-    freshness_record_retention: timedelta = STANDARD.freshness_record_retention
+    # Each way: an open window stops the room after it, a closed one resumes it after it.
+    window_delay: timedelta = STANDARD.window_delay
 
     # What a blind thermostat room's off-phase writes. No frost limit leaves the device's own minimum.
     frost_temperature: float = STANDARD.frost_protection
@@ -77,6 +77,10 @@ class Regulation:
     dead_time: timedelta | None = None
     lag: timedelta | None = None
     full_output_rise: float | None = None
+    # What a warm-up's start is planned on, where the add-on sends longer figures than the model's.
+    warm_up_dead_time: timedelta | None = None
+    warm_up_lag: timedelta | None = None
+    warm_up_full_output_rise: float | None = None
     floor_limit: float | None = None
     floor_rise_per_degree: float | None = None
     # Kept across a restart, unlike the slots below: without it a floor-limited room loses its floor cut.
@@ -109,6 +113,15 @@ class Regulation:
             and self.lag.total_seconds() > 0.0
             and self.full_output_rise is not None
             and self.full_output_rise > 0.0
+        )
+
+    @property
+    def for_warm_ups(self) -> Regulation:
+        return replace(
+            self,
+            dead_time=self.warm_up_dead_time or self.dead_time,
+            lag=self.warm_up_lag or self.lag,
+            full_output_rise=self.warm_up_full_output_rise or self.full_output_rise,
         )
 
     @property
@@ -186,7 +199,7 @@ class Regulation:
             "sensor_freshness": self.sensor_freshness.total_seconds(),
             "stuck_reading": self.stuck_reading.total_seconds(),
             "sensor_spread": self.sensor_spread,
-            "freshness_record_retention": self.freshness_record_retention.total_seconds(),
+            "window_delay": self.window_delay.total_seconds(),
             "frost_temperature": self.frost_temperature,
             "frost_limit": self.frost_limit,
             "room_type": str(self.room_type),
@@ -194,6 +207,10 @@ class Regulation:
             "dead_time": None if self.dead_time is None else self.dead_time.total_seconds(),
             "lag": None if self.lag is None else self.lag.total_seconds(),
             "full_output_rise": self.full_output_rise,
+            "warm_up_dead_time": None if self.warm_up_dead_time is None
+            else self.warm_up_dead_time.total_seconds(),
+            "warm_up_lag": None if self.warm_up_lag is None else self.warm_up_lag.total_seconds(),
+            "warm_up_full_output_rise": self.warm_up_full_output_rise,
             "floor_sensor": self.floor_sensor,
             "floor_limit": self.floor_limit,
             "floor_rise_per_degree": self.floor_rise_per_degree,
@@ -214,8 +231,9 @@ class Regulation:
                 outdoor_shift_per_degree=float(
                     stored.get("outdoor_shift_per_degree", standing.outdoor_shift_per_degree)  # type: ignore[arg-type]
                 ),
-                cycle_length=timedelta(
-                    seconds=float(stored.get("cycle_length", standing.cycle_length.total_seconds()))  # type: ignore[arg-type]
+                cycle_length=max(
+                    _seconds(stored, "cycle_length", standing.cycle_length),
+                    STANDARD.shortest_cycle_length,
                 ),
                 full_output_below=float(
                     stored.get("full_output_below", standing.full_output_below)  # type: ignore[arg-type]
@@ -228,9 +246,7 @@ class Regulation:
                 sensor_freshness=_seconds(stored, "sensor_freshness", standing.sensor_freshness),
                 stuck_reading=_seconds(stored, "stuck_reading", standing.stuck_reading),
                 sensor_spread=float(stored.get("sensor_spread", standing.sensor_spread)),  # type: ignore[arg-type]
-                freshness_record_retention=_seconds(
-                    stored, "freshness_record_retention", standing.freshness_record_retention
-                ),
+                window_delay=_seconds(stored, "window_delay", standing.window_delay),
                 frost_temperature=float(
                     stored.get("frost_temperature", standing.frost_temperature)  # type: ignore[arg-type]
                 ),
@@ -240,6 +256,9 @@ class Regulation:
                 dead_time=_optional_seconds(stored, "dead_time"),
                 lag=_optional_seconds(stored, "lag"),
                 full_output_rise=_optional_float(stored, "full_output_rise"),
+                warm_up_dead_time=_optional_seconds(stored, "warm_up_dead_time"),
+                warm_up_lag=_optional_seconds(stored, "warm_up_lag"),
+                warm_up_full_output_rise=_optional_float(stored, "warm_up_full_output_rise"),
                 floor_sensor=None if stored.get("floor_sensor") is None
                 else str(stored["floor_sensor"]),
                 floor_limit=_optional_float(stored, "floor_limit"),

@@ -212,6 +212,11 @@ class RoomThermostat:
             known["room_type"] = RoomType(str(known["room_type"]))
         if "slow_model" in known:
             known["slow_model"] = SlowModel(str(known["slow_model"]))
+        # The empty text clears a single-entity slot; a field left out keeps it.
+        slots = ("window_sensor", "power_sensor", "neighbour", "outdoor_sensor", "floor_sensor")
+        for slot in slots:
+            if known.get(slot) == "":
+                known[slot] = None
         for slot in ("heaters", "temperature_sensors", "left_out"):
             if slot in known:
                 known[slot] = tuple(known[slot])  # type: ignore[call-overload]
@@ -304,8 +309,10 @@ class RoomThermostat:
         # nothing this pass still has to reconcile, or a heater found on stays on.
         for loop in self.loops:
             loop.see((relays or {}).get(loop.heater_id))
+        # A relay that answers but takes no command is counted with the ones that do not answer.
         self.heaters_not_answering = sum(
-            not _answers((relays or {}).get(loop.heater_id)) for loop in self.loops
+            not _answers((relays or {}).get(loop.heater_id)) or getattr(loop, "untaken", 0) > 0
+            for loop in self.loops
         )
         self._forget_a_rate_this_room_cannot_have()
         self._settle_window(now, window)
@@ -470,7 +477,7 @@ class RoomThermostat:
             now,
             self.slow.ahead(self.reading.temperature, self.regulation),
             self._outdoor_for_the_model(outdoor),
-            self.regulation,
+            self.regulation.for_warm_ups,
         )
         if starts_at <= now:
             self.slow.warm_up_started_for = deadline
@@ -579,9 +586,9 @@ class RoomThermostat:
         if self._window_changed_at is None:
             return
         since = now - self._window_changed_at
-        if window is WindowState.OPEN and since >= self._defaults.window_delay_to_stop:
+        if window is WindowState.OPEN and since >= self.regulation.window_delay:
             self._window_stops_heating = True
-        elif window is WindowState.CLOSED and since >= self._defaults.window_delay_to_resume:
+        elif window is WindowState.CLOSED and since >= self.regulation.window_delay:
             self._window_stops_heating = False
 
     def _retire_finished_work(self, now: datetime) -> None:

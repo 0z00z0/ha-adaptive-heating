@@ -28,6 +28,22 @@ class ManifestTests(unittest.TestCase):
         assert declared is not None
         self.assertEqual(declared.group(1), manifest["version"])
 
+    def test_the_version_the_app_logs_and_its_manifest_match_the_integrations(self) -> None:
+        """The app logs its assembly's version, which Directory.Build.props sets."""
+        manifest = json.loads((PACKAGE / "manifest.json").read_text(encoding="utf-8"))
+        app = PACKAGE.parents[1] / "adaptive_heating"
+        props = re.search(
+            r"<Version>([^<]+)</Version>",
+            (app / "addon" / "Directory.Build.props").read_text(encoding="utf-8"),
+        )
+        config = re.search(
+            r"^version: (\S+)$", (app / "config.yaml").read_text(encoding="utf-8"), re.MULTILINE
+        )
+        assert props is not None and config is not None
+        self.assertEqual(
+            (props.group(1), config.group(1)), (manifest["version"], manifest["version"])
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -22,6 +22,7 @@ from homeassistant.core import CALLBACK_TYPE, CoreState, Event, HomeAssistant, c
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -44,10 +45,10 @@ from .core.identity import RoomIdentity
 from .core.loop import RelayObservation
 from .core.reasons import Fault, NotHeating, Refused, issue_key
 from .core.rooms import Room, named_or_discovered
-from .core.sensors import NO_READING, RoomReading, borrow, read
+from .core.sensors import NO_READING, RoomReading, borrow, out_of_range, read
 from .core.serialisation import OneAtATime
 from .core.setpoint import HEAT, OFF, ThermostatObservation, is_a_thermostat, observe
-from .core.setup import heater_already_claimed
+from .core.setup import driven_elsewhere, heater_already_claimed, one_of_our_rooms
 from .core.thermostat import Command, RoomThermostat, WindowState
 
 _LOGGER = logging.getLogger(__name__)
@@ -118,6 +119,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
         self._reading: RoomReading = NO_READING
         self._restarted_at: datetime | None = None
         self._outdoor_now: float | None = None
+        self._driven_by_others: tuple[str, ...] = ()
         self._one_at_a_time = OneAtATime(lambda: self._evaluate(dt_util.utcnow()))
         self._passes: set[asyncio.Task[None]] = set()
         self._watching_states: CALLBACK_TYPE | None = None
@@ -191,6 +193,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
             self._outdoor_now,
             self._power_sensor is not None,
             self._entry.runtime_data.include_label,
+            self._driven_by_others,
         )
 
     async def async_added_to_hass(self) -> None:
@@ -228,7 +231,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
 
     @callback
     def follow_the_area(self, room: Room) -> None:
-        """The room is in another area now: its card says so and it drives what that area holds."""
+        """The room moved area, or its heaters or sensors changed: it drives what is there now."""
         self._area_id = room.area_id
         self._discovered_heaters = list(room.heaters)
         self._discovered_sensors = list(room.temperature_sensors)
@@ -356,8 +359,33 @@ class AdaptiveHeatingThermostat(ClimateEntity):
             # Two loops over one relay each count only their own changes, so the shortest time
             # between relay changes stops protecting anything.
             raise Refused(NotHeating.THE_HEATER_BELONGS_TO_ANOTHER_ROOM)
+        if named:
+            entities = er.async_get(self.hass)
+            platform_of = {
+                one: None if (entry := entities.async_get(one)) is None else entry.platform
+                for one in named
+            }
+            if one_of_our_rooms(named, platform_of, DOMAIN) is not None:
+                # Driving it would overwrite that room's own target.
+                raise Refused(NotHeating.THE_HEATER_IS_A_ROOM)
         self._thermostat.set_regulation(**fields)
         self._follow_the_named_slots()
+
+    def _driven_elsewhere(self) -> tuple[str, ...]:
+        """This room's heaters that another integration's thermostat also drives."""
+        entities = er.async_get(self.hass)
+        setups: list[object] = []
+        for entry in self.hass.config_entries.async_entries():
+            if entry.domain != DOMAIN and any(
+                one.domain == "climate"
+                for one in er.async_entries_for_config_entry(entities, entry.entry_id)
+            ):
+                setups += [entry.data, entry.options]
+        # A thermostat set up in YAML has no entry; the generic thermostat keeps its heater on itself.
+        for entity in getattr(self.hass.data.get("climate"), "entities", ()):
+            if not isinstance(entity, AdaptiveHeatingThermostat):
+                setups.append(getattr(entity, "heater_entity_id", None))
+        return driven_elsewhere(self._heaters, setups)
 
     def _what_the_other_rooms_drive(self) -> dict[str, list[str]]:
         """Every other room's heaters, keyed by room id."""
@@ -424,6 +452,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
         self._reading = self._room_reading(now)
         outdoor = self._outdoor(now)
         self._outdoor_now = outdoor
+        self._driven_by_others = self._driven_elsewhere()
         decision = self._thermostat.evaluate(
             now,
             self._reading,
@@ -483,7 +512,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
         floor = [self._floor_sensor] if self._floor_sensor else []
         for sensor_id in [*self._sensors, *floor]:
             state = self.hass.states.get(sensor_id)
-            if state is None or state.state in UNUSABLE:
+            if state is None or state.state in UNUSABLE or out_of_range(state.state):
                 continue
             reported_at = when_it_reported(
                 # `last_reported` is carried since 2024.4. An older core has no such field, and
@@ -500,9 +529,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
                 )
             except ValueError:
                 continue
-        self._thermostat.freshness.prune(
-            now, self._thermostat.regulation.freshness_record_retention
-        )
+        self._thermostat.freshness.prune(now)
 
     def _room_reading(self, now: datetime) -> RoomReading:
         regulation = self._thermostat.regulation.sensor_rules
@@ -523,7 +550,8 @@ class AdaptiveHeatingThermostat(ClimateEntity):
         return frozenset(sensor_id for sensor_id in self._sensors if self._unusable(sensor_id))
 
     def _unusable(self, sensor_id: str) -> bool:
-        return (state := self.hass.states.get(sensor_id)) is None or state.state in UNUSABLE
+        state = self.hass.states.get(sensor_id)
+        return state is None or state.state in UNUSABLE or out_of_range(state.state)
 
     def _floor(self, now: datetime) -> float | None:
         if not self._floor_sensor:
@@ -551,7 +579,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
         if not self._outdoor_sensor:
             return None
         state = self.hass.states.get(self._outdoor_sensor)
-        if state is None or state.state in UNUSABLE:
+        if state is None or state.state in UNUSABLE or out_of_range(state.state):
             return None
         try:
             value = float(state.state)

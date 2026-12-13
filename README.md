@@ -83,7 +83,7 @@ The integration gives each room a thermostat. The app holds the schedule and set
 6. Turn on **Show in sidebar**. Open **Heating** in the sidebar.\
    Activity and Settings are for administrator accounts only.
 
-Needs Home Assistant 2026.11 or newer. The app also needs the Supervisor and a 64-bit board.
+Needs Home Assistant 2026.9.1 or newer. The app also needs the Supervisor and a 64-bit board.
 
 ## Dashboard card
 

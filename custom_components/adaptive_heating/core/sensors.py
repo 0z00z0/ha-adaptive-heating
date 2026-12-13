@@ -68,6 +68,18 @@ class RoomReading:
 
 NO_READING = RoomReading(None, 0, 0, ())
 
+LOWEST_CREDIBLE: float = -40.0
+HIGHEST_CREDIBLE: float = 50.0
+
+
+def out_of_range(state: str) -> bool:
+    """A number no room or outdoor sensor can credibly read, which counts as no reading. Text is not judged here."""
+    try:
+        value = float(state)
+    except ValueError:
+        return False
+    return not LOWEST_CREDIBLE <= value <= HIGHEST_CREDIBLE
+
 
 def borrow(lender: RoomReading | None, lending_room: str) -> RoomReading:
     """A neighbour's reading for a room with no sensor of its own, or no reading at all.
