@@ -5,6 +5,8 @@
 
 <h3 align="center">Every room warm on time. Cooler when nobody needs the heat.</h3>
 
+<p align="center"><sub><a href="https://0z0.xyz/adaptive-heating/">More about Adaptive Heating on 0z0.xyz</a></sub></p>
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/dashboard-dark.webp">
   <img src="docs/images/dashboard-light.webp" alt="The dashboard shows the house mode, a timeline for each room and every room's temperature." width="1280">
