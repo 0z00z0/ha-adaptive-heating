@@ -264,14 +264,17 @@ async def _link(hass: HomeAssistant, entry: ConfigEntry, room_id: str, to_area: 
 
 
 async def _follow_the_device(hass: HomeAssistant, entry: ConfigEntry, device_id: str) -> None:
-    """A room's device placed in another area by hand takes the room there, unless one is there."""
+    """A device placed in another area: a room's own takes the room there, any other its heaters and sensors."""
     house: House = entry.runtime_data
     registry = dr.async_get(hass)
     device = registry.async_get(device_id)
     if device is None:
         return
     room_id = next((key for domain, key in device.identifiers if domain == DOMAIN), None)
-    if room_id is None or room_id not in house.links:
+    if room_id is None:
+        await _follow_the_registries(hass, entry)
+        return
+    if room_id not in house.links:
         return
     move, refusal = follow_the_device(
         room_id,

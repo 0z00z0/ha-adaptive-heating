@@ -913,3 +913,59 @@ async def test_a_room_follows_its_device_moved_by_hand_and_a_taken_area_puts_it_
     assert er.async_get(hass).async_get(room).unique_id == room_id
     assert devices.async_get(device.id).area_id == garasje
     assert hass.states.get(room).attributes["temperature"] == 21.5
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_a_heater_or_sensor_whose_device_changes_area_leaves_the_room(hass: HomeAssistant) -> None:
+    """Both take their area from the device, so only the device registry says they moved."""
+    from homeassistant.helpers import device_registry as dr
+
+    assert await async_setup_component(hass, DOMAIN, {})
+    stue = an_area(hass, "Stue")
+    bad = an_area(hass, "Bad")
+    a_heater(hass, stue, "stue_panel")
+    moved = {
+        "heaters": a_heater(hass, stue, "stue_panel_2"),
+        "temperature_sensors": a_temperature_sensor(hass, stue, "stue_temperatur", "19.0"),
+    }
+    entry = MockConfigEntry(domain="shelly")
+    entry.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    device = devices.async_get_or_create(config_entry_id=entry.entry_id, identifiers={("shelly", "both")})
+    devices.async_update_device(device.id, area_id=stue)
+    for entity_id in moved.values():
+        er.async_get(hass).async_update_entity(entity_id, area_id=None, device_id=device.id)
+    await the_house(hass)
+    [house] = [one.runtime_data for one in hass.config_entries.async_entries(DOMAIN)]
+    room_id = the_room_id(hass, stue)
+    for slot, entity_id in moved.items():
+        assert entity_id in getattr(house.rooms[room_id], slot)
+
+    devices.async_update_device(device.id, area_id=bad)
+    await hass.async_block_till_done()
+
+    for slot, entity_id in moved.items():
+        assert entity_id not in getattr(house.rooms[room_id], slot)
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+@pytest.mark.parametrize("disabled", [False, True])
+async def test_a_disabled_thermostat_naming_the_heater_does_not_drive_it(
+    hass: HomeAssistant, disabled: bool
+) -> None:
+    from homeassistant.config_entries import ConfigEntryDisabler
+
+    assert await async_setup_component(hass, DOMAIN, {})
+    stue = an_area(hass, "Stue")
+    heater = a_heater(hass, stue, "stue_panel")
+    other = MockConfigEntry(
+        domain="generic_thermostat",
+        options={"heater": heater},
+        disabled_by=ConfigEntryDisabler.USER if disabled else None,
+    )
+    other.add_to_hass(hass)
+    er.async_get(hass).async_get_or_create("climate", "generic_thermostat", "old", config_entry=other)
+    await the_house(hass)
+
+    seen = hass.states.get(the_room(hass, stue)).attributes["driven_elsewhere"]
+    assert list(seen) == ([] if disabled else [heater])

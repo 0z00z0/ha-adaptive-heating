@@ -380,7 +380,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
         """This room's heaters that another integration's thermostat also drives."""
         entities = er.async_get(self.hass)
         setups: list[object] = []
-        for entry in self.hass.config_entries.async_entries():
+        for entry in self.hass.config_entries.async_entries(include_disabled=False):
             if entry.domain != DOMAIN and any(
                 one.domain == "climate"
                 for one in er.async_entries_for_config_entry(entities, entry.entry_id)

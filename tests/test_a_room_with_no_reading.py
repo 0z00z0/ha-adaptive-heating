@@ -17,7 +17,7 @@ from core.loop import RelayObservation, Stage
 from core.reasons import NotHeating, Refused
 from core.sensors import NO_READING, SensorReading, read
 from core.setpoint import observe
-from core.thermostat import RoomThermostat
+from core.thermostat import RoomThermostat, WindowState
 
 
 def a_room_with_no_reading() -> RoomThermostat:
@@ -50,6 +50,36 @@ class ARoomWithNoReading(unittest.TestCase):
                         on = command.closed
                     self.assertEqual(on, change != "off", f"minute {minute}")
                 self.assertTrue(decision.heating)
+
+    def test_a_window_closing_gives_back_the_heat_it_stopped_with_no_mode_named(self) -> None:
+        heaters = {
+            "switch.bedroom_heat": lambda on: RelayObservation(on, at(hours=-1)),
+            "climate.bedroom": lambda on: observe("heat" if on else "off", {"temperature": 20.0}),
+        }
+        for heater, seen in heaters.items():
+            for before in (True, False):
+                with self.subTest(heater, on_before=before):
+                    thermostat = RoomThermostat("soverom_2", [heater], no_reading_at_all=True)
+                    on = before
+                    # Open from minute 10 to 30. A person switches the heater off at minute 50.
+                    for minute, wanted in (
+                        (0, before), (10, before), (15, False), (20, False), (25, False), (30, False),
+                        (35, before), (45, before), (50, False), (60, False),
+                    ):
+                        if minute == 20:
+                            # A restart while the window is open keeps what was on, and waits for the window.
+                            restored = RoomThermostat("soverom_2", [heater], no_reading_at_all=True)
+                            restored.restore(thermostat.as_dict(), at(minutes=minute))
+                            thermostat = restored
+                        if minute == 50:
+                            on = False
+                        window = WindowState.OPEN if 10 <= minute < 30 else WindowState.CLOSED
+                        decision = thermostat.evaluate(
+                            at(minutes=minute), NO_READING, window=window, relays={heater: seen(on)}
+                        )
+                        for command in decision.commands:
+                            on = command.closed
+                        self.assertEqual(on, wanted, f"minute {minute}")
 
     def test_it_is_switched_on_and_off_rather_than_pacing_a_cycle(self) -> None:
         thermostat = a_room_with_no_reading()

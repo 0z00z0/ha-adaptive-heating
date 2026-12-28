@@ -23,9 +23,15 @@ from .regulation import (
     Switched,
 )
 from .sensors import NO_READING, RoomReading
-from .setpoint import SetpointLoop, ThermostatObservation, is_a_thermostat
+from .setpoint import HEAT, SetpointLoop, ThermostatObservation, is_a_thermostat
 from .slow import DECISION_INTERVAL, FLOOR_CUT_BELOW_LIMIT, SlowRoom
 from .warmup import TimedHold, WarmingRate, WarmUp, WarmUpOutcome, plan
+
+
+def _is_on(loop: HeaterLoop | SetpointLoop) -> bool:
+    if isinstance(loop, SetpointLoop):
+        return loop.observed.mode == HEAT
+    return loop.relay_closed
 
 
 def _answers(seen: RelayObservation | ThermostatObservation | None) -> bool:
@@ -110,6 +116,9 @@ class RoomThermostat:
         self.drive(heater_ids)
         self._window_changed_at: datetime | None = None
         self._window_stops_heating = False
+        # The heaters a window stop switched off in a room nothing has told on or off. Their own off would
+        # otherwise stand for good once the window closes.
+        self._on_before_the_window: set[str] = set()
         self._outdoor_seen: list[tuple[datetime, float]] = []
         self._watching: float | None = None
         self._watching_closed = False
@@ -339,8 +348,11 @@ class RoomThermostat:
         effective_outdoor = outdoor if outdoor is not None else self.coldest_outdoor_recently
 
         if not self.switched_on:
+            self._on_before_the_window.clear()
             return self._stop(now, target, NotHeating.ROOM_IS_SWITCHED_OFF)
         if self._window_stops_heating:
+            if self.no_reading_at_all and self.regulation.switched is None:
+                self._on_before_the_window |= {loop.heater_id for loop in self.loops if _is_on(loop)}
             return self._stop(now, target, NotHeating.WINDOW_IS_OPEN)
 
         at_full_output = (
@@ -351,6 +363,9 @@ class RoomThermostat:
         regulation = replace(self.regulation, band=self.band_learning.in_force)
         if self.no_reading_at_all and self.told_on and regulation.switched is None:
             regulation = replace(regulation, switched=Switched.ON)
+        self._on_before_the_window -= {loop.heater_id for loop in self.loops if _is_on(loop)}
+        if regulation.switched is not None:
+            self._on_before_the_window.clear()
         loop_target = target
         paced: tuple[float, Stage] | None = None
         floor_cut = False
@@ -379,7 +394,10 @@ class RoomThermostat:
                     reading.temperature,
                     loop_target,
                     effective_outdoor,
-                    regulation,
+                    replace(regulation, switched=Switched.ON)
+                    if loop.heater_id in self._on_before_the_window
+                    and self.window is not WindowState.OPEN
+                    else regulation,
                     at_full_output,
                     self.no_reading_at_all,
                 )
@@ -676,6 +694,7 @@ class RoomThermostat:
             "loops": {loop.heater_id: loop.as_dict() for loop in self.loops},
             "outdoor_seen": [[at.isoformat(), value] for at, value in self._outdoor_seen],
             "slow": self.slow.as_dict(),
+            "on_before_the_window": sorted(self._on_before_the_window),
         }
 
     def restore(self, stored: dict[str, object] | None, now: datetime) -> None:
@@ -684,6 +703,7 @@ class RoomThermostat:
             return
         self.switched_on = bool(stored.get("switched_on", True))
         self.told_on = bool(stored.get("told_on", False))
+        self._on_before_the_window = set(stored.get("on_before_the_window") or ())  # type: ignore[call-overload]
         written = stored.get("target")
         if written is not None:
             with suppress(TypeError, ValueError):
