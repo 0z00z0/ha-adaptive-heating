@@ -15,7 +15,7 @@ from datetime import timedelta
 class Defaults:
     """Values shared with the planner."""
 
-    sensor_freshness: timedelta = timedelta(hours=1)
+    sensor_freshness: timedelta = timedelta(hours=4)
     stuck_reading: timedelta = timedelta(hours=6)
     sensor_spread: float = 2.0
     band_starting_value: float = 0.5
@@ -24,7 +24,7 @@ class Defaults:
     warm_up_planning_fraction: float = 0.8
     outdoor_term_per_degree: float = 0.005
 
-    # Everything below is chosen here rather than stated in the specification.
+    # Everything below is chosen, not measured.
     cycle_length: timedelta = timedelta(minutes=15)
     shortest_cycle_length: timedelta = timedelta(minutes=1)
     full_output_below: float = 1.5
@@ -49,9 +49,7 @@ class Defaults:
     remembered_holding_duties: int = 24
 
     # What a room drives at while every sensor in it is quiet, and for how long a remembered
-    # fraction
-    # may stand. Both are the specification's: the fraction is what a room with no history runs, and
-    # the window is the stretch the fraction is measured over, so a fraction repeated longer than
+    # fraction may stand. The fraction is what a room with no history runs, and the window is the stretch the fraction is measured over, so a fraction repeated longer than
     # that
     # window has stopped describing the room.
     blind_last_resort_fraction: float = 0.15
@@ -59,9 +57,9 @@ class Defaults:
 
     # A room over a thermostat measures its holding share from the device's own heating flag, over a
     # stretch long enough to span the device's own on and off. Its blind off-phase writes the room's
-    # frost temperature, this house default until the add-on sends the room's own.
+    # away temperature, this house default until the add-on sends the room's own.
     thermostat_holding_window: timedelta = timedelta(hours=1)
-    frost_protection: float = 5.0
+    away_temperature: float = 5.0
 
     # A thermostat underneath is written every pass. Under the 30-second clock, so every clock pass
     # writes and a pass a sensor raised in between does not repeat a write the device already shows.
@@ -74,6 +72,9 @@ class Defaults:
     drew_nothing_window: timedelta = timedelta(minutes=15)
     drew_nothing_window_without_a_reading: timedelta = timedelta(hours=6)
     stuck_relay_window: timedelta = timedelta(minutes=15)
+
+    # Ten clock passes with none finished. A pass waiting on a slow heater ends well inside it.
+    evaluation_stopped_after: timedelta = timedelta(minutes=5)
 
 
 STANDARD = Defaults()

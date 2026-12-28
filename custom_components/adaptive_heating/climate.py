@@ -39,14 +39,13 @@ from .const import (
     VOCABULARY_VERSION,
 )
 from .core import card
-from .core.defaults import STANDARD
 from .core.freshness import floor_temperature, when_it_reported
 from .core.identity import RoomIdentity
 from .core.loop import RelayObservation
 from .core.reasons import Fault, NotHeating, Refused, issue_key
 from .core.rooms import Room, named_or_discovered
 from .core.sensors import NO_READING, RoomReading, borrow, out_of_range, read
-from .core.serialisation import OneAtATime
+from .core.serialisation import LastEvaluation, OneAtATime
 from .core.setpoint import HEAT, OFF, ThermostatObservation, is_a_thermostat, observe
 from .core.setup import driven_elsewhere, heater_already_claimed, one_of_our_rooms
 from .core.thermostat import Command, RoomThermostat, WindowState
@@ -122,6 +121,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
         self._driven_by_others: tuple[str, ...] = ()
         self._one_at_a_time = OneAtATime(lambda: self._evaluate(dt_util.utcnow()))
         self._passes: set[asyncio.Task[None]] = set()
+        self._last_evaluation = LastEvaluation()
         self._watching_states: CALLBACK_TYPE | None = None
         self._fault_raised: Fault | None = None
 
@@ -194,6 +194,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
             self._power_sensor is not None,
             self._entry.runtime_data.include_label,
             self._driven_by_others,
+            self._last_evaluation.stopped_since(dt_util.utcnow()),
         )
 
     async def async_added_to_hass(self) -> None:
@@ -216,6 +217,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
             async_track_time_interval(self.hass, self._on_the_clock, EVALUATION_INTERVAL)
         )
         self.async_on_remove(self._stop_evaluating)
+        self._last_evaluation.finished(dt_util.utcnow())
         await self._one_at_a_time.after_a_change()
 
     async def async_will_remove_from_hass(self) -> None:
@@ -285,6 +287,9 @@ class AdaptiveHeatingThermostat(ClimateEntity):
     @callback
     def _on_the_clock(self, now: datetime) -> None:
         self._start_a_pass()
+        # A pass that hangs or fails writes nothing, so the clock is what tells of it.
+        if self._last_evaluation.stopped_since(dt_util.utcnow()) is not None:
+            self.async_write_ha_state()
 
     def _start_a_pass(self) -> None:
         # The handle is kept so removal can cancel it; nothing else owns an evaluation's lifetime.
@@ -344,7 +349,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
         )
 
     async def async_set_warming_rate(
-        self, degrees_per_hour: float, measured_at_outdoor: float | None = None
+        self, degrees_per_hour: float | None = None, measured_at_outdoor: float | None = None
     ) -> None:
         await self._act(
             lambda _now: self._thermostat.set_warming_rate(degrees_per_hour, measured_at_outdoor)
@@ -473,6 +478,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
             await self._store.async_save(self._thermostat.as_dict())
         else:
             self._store.async_delay_save(self._thermostat.as_dict, STORAGE_WRITE_DELAY)
+        self._last_evaluation.finished(dt_util.utcnow())
         self.async_write_ha_state()
         self._tell_about_the_fault()
         reason = self._entry.runtime_data.reason_sensors.get(self._room_id)
@@ -600,7 +606,7 @@ class AdaptiveHeatingThermostat(ClimateEntity):
         )
         # A meter that has not reported inside its window is out, exactly as any other sensor is. An
         # unreadable meter is never evidence that a heater is off.
-        if reported_at is None or now - reported_at > STANDARD.sensor_freshness:
+        if reported_at is None or now - reported_at > self._thermostat.regulation.sensor_freshness:
             return None
         try:
             return float(state.state)

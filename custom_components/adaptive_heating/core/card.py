@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING, Any, Final
 from .defaults import STANDARD
 
 if TYPE_CHECKING:
+    from datetime import datetime
+
     from .sensors import RoomReading
     from .thermostat import Decision, RoomThermostat
 
@@ -31,6 +33,8 @@ ATTR_BAND: Final = "band"
 ATTR_WARMING_RATE: Final = "warming_rate"
 ATTR_WARMING_RATE_MEASURED: Final = "warming_rate_measured"
 ATTR_REPORTS_A_PROBLEM: Final = "reports_a_problem"
+# Empty while the room is evaluated, and the time of the last evaluation once it has stopped being.
+ATTR_NOT_EVALUATED_SINCE: Final = "not_evaluated_since"
 
 # What the add-on reads to find the rooms: which room this thermostat is, the area it is in now, and
 # which half it belongs to.
@@ -101,6 +105,7 @@ EVERY_ATTRIBUTE: Final = frozenset(
         ATTR_WARMING_RATE,
         ATTR_WARMING_RATE_MEASURED,
         ATTR_REPORTS_A_PROBLEM,
+        ATTR_NOT_EVALUATED_SINCE,
         ATTR_NO_READING_AT_ALL,
         ATTR_SWITCHED,
         ATTR_OUTDOOR,
@@ -163,6 +168,7 @@ def attributes(
     has_a_power_meter: bool,
     include_label: str = "",
     driven_by_others: tuple[str, ...] = (),
+    not_evaluated_since: datetime | None = None,
 ) -> dict[str, Any]:
     warm_up = thermostat.warm_up
     has_a_duty = decision is not None and decision.has_a_duty
@@ -199,6 +205,8 @@ def attributes(
         ATTR_WARMING_RATE: thermostat.warming_rate.degrees_per_hour,
         ATTR_WARMING_RATE_MEASURED: thermostat.warming_rate.measured,
         ATTR_REPORTS_A_PROBLEM: False if decision is None else decision.reports_a_problem,
+        ATTR_NOT_EVALUATED_SINCE: None if not_evaluated_since is None
+        else not_evaluated_since.isoformat(),
         # Follows from how the room was set up, never from a sensor that has gone quiet: a room with
         # no sensor of its own and no neighbour to borrow from can only be switched on and off.
         ATTR_NO_READING_AT_ALL: thermostat.no_reading_at_all,

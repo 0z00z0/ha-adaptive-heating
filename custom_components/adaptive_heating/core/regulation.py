@@ -67,9 +67,8 @@ class Regulation:
     # Each way: an open window stops the room after it, a closed one resumes it after it.
     window_delay: timedelta = STANDARD.window_delay
 
-    # What a blind thermostat room's off-phase writes. No frost limit leaves the device's own minimum.
-    frost_temperature: float = STANDARD.frost_protection
-    frost_limit: bool = True
+    # What a blind thermostat room's off-phase writes.
+    away_temperature: float = STANDARD.away_temperature
 
     # A Slow room's model, learnt and sent by the add-on. Only `learnt` with all three figures runs it.
     room_type: RoomType = RoomType.FAST
@@ -200,8 +199,7 @@ class Regulation:
             "stuck_reading": self.stuck_reading.total_seconds(),
             "sensor_spread": self.sensor_spread,
             "window_delay": self.window_delay.total_seconds(),
-            "frost_temperature": self.frost_temperature,
-            "frost_limit": self.frost_limit,
+            "away_temperature": self.away_temperature,
             "room_type": str(self.room_type),
             "slow_model": str(self.slow_model),
             "dead_time": None if self.dead_time is None else self.dead_time.total_seconds(),
@@ -247,10 +245,9 @@ class Regulation:
                 stuck_reading=_seconds(stored, "stuck_reading", standing.stuck_reading),
                 sensor_spread=float(stored.get("sensor_spread", standing.sensor_spread)),  # type: ignore[arg-type]
                 window_delay=_seconds(stored, "window_delay", standing.window_delay),
-                frost_temperature=float(
-                    stored.get("frost_temperature", standing.frost_temperature)  # type: ignore[arg-type]
+                away_temperature=float(
+                    stored.get("away_temperature", standing.away_temperature)  # type: ignore[arg-type]
                 ),
-                frost_limit=bool(stored.get("frost_limit", standing.frost_limit)),
                 room_type=RoomType(str(stored.get("room_type", standing.room_type))),
                 slow_model=SlowModel(str(stored.get("slow_model", standing.slow_model))),
                 dead_time=_optional_seconds(stored, "dead_time"),

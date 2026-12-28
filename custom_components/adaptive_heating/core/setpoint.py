@@ -236,13 +236,14 @@ class SetpointLoop(RemembersHoldingDuties):
         self._window = (key, now, 0.0)
 
     def _blind(self, now: datetime, target: float, regulation: Regulation) -> LoopDecision:
-        """The relay's own fallback, with the device's top and the room's frost temperature as closed and open."""
+        """The relay's own fallback, with the device's top and the room's away temperature as closed and open."""
         duty = self._blind_duty(now, target, regulation)
         delivered = regulation.deliverable_blind(duty)
         on = self._cycle_wants(now, delivered, regulation)
         top = self.observed.maximum
         wanted = (top if top is not None else self._defaults.maximum_temperature) if on else (
-            self._off_phase(regulation)
+            # `fit` raises an away temperature below the device's minimum to that minimum.
+            regulation.away_temperature
         )
         written = self._adopt(now, fit(wanted, self.observed, self._defaults), None)
         self.asking_for_heat = True
@@ -250,13 +251,6 @@ class SetpointLoop(RemembersHoldingDuties):
         return LoopDecision(
             on, duty, delivered, Stage.REPEATING_THE_HOLDING_DUTY, None, False, changed
         )
-
-    def _off_phase(self, regulation: Regulation) -> float:
-        # `fit` raises a frost temperature below the device's minimum to that minimum.
-        if regulation.frost_limit:
-            return regulation.frost_temperature
-        bottom = self.observed.minimum
-        return bottom if bottom is not None else self._defaults.minimum_temperature
 
     def _setpoint(
         self,

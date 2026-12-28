@@ -140,12 +140,6 @@
         "off": "Off"
       }
     },
-    "frost_limit": {
-      "options": {
-        "on": "The frost temperature holds",
-        "off": "No limit"
-      }
-    },
     "room_type": {
       "options": {
         "fast": "Fast",
@@ -194,7 +188,7 @@
       "fields": {
         "degrees_per_hour": {
           "name": "Degrees per hour",
-          "description": "How fast the room rises."
+          "description": "How fast the room rises. Leave out to go back to not measured."
         },
         "measured_at_outdoor": {
           "name": "Measured at",
@@ -212,7 +206,7 @@
         },
         "band": {
           "name": "Band",
-          "description": "How far the room may drift either side of its target. Setting it locks it."
+          "description": "The degrees between where heating starts and where it stops."
         },
         "band_learning": {
           "name": "Band learning",
@@ -278,13 +272,9 @@
           "name": "Outdoor sensor",
           "description": "Sets how hard the room fires while it holds. Empty text clears it."
         },
-        "frost_temperature": {
-          "name": "Frost temperature",
+        "away_temperature": {
+          "name": "Away temperature",
           "description": "Thermostat setting while the room has no reading or rests between heats."
-        },
-        "frost_limit": {
-          "name": "Frost limit",
-          "description": "Off leaves only the thermostat's own lowest setting."
         },
         "room_type": {
           "name": "Room type",

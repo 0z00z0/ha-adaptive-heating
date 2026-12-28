@@ -1,7 +1,7 @@
 """Which rooms the house has, and every gate that keeps one out.
 
 A room nobody declared is the whole point of reading the registries, so each gate is proved on its
-own: a hidden heater, an excluded Area, a sole heater that is unavailable, and a thermostat of this
+own: a hidden heater, an excluded Area, a disabled heater, and a thermostat of this
 integration's own.
 """
 
@@ -97,10 +97,16 @@ class WhichAreasBecomeRoomsTests(unittest.TestCase):
 
         self.assertEqual(found, {})
 
-    def test_an_area_whose_only_labelled_heater_is_unavailable_makes_no_room(self) -> None:
+    def test_an_area_whose_only_labelled_heater_is_unavailable_keeps_its_room(self) -> None:
         found = house({"stue": set()}, [heater("switch.stue", "stue", available=False)])
 
-        self.assertEqual(found, {})
+        self.assertEqual(found["stue"].heaters, ("switch.stue",))
+
+    def test_a_disabled_heater_makes_no_room_and_is_not_waited_for(self) -> None:
+        disabled = heater("switch.stue", "stue", available=False, disabled=True)
+
+        self.assertEqual(house({"stue": set()}, [disabled]), {})
+        self.assertEqual(heaters_without_a_state([disabled], OURS, HEATING, EXCLUDED), ())
 
     def test_a_room_keeps_its_available_heater_when_a_second_one_is_unavailable(self) -> None:
         """The gate is on the Area having none left, never on each heater being reachable."""

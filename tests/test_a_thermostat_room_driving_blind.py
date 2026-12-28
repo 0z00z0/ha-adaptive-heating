@@ -1,7 +1,7 @@
 """A room over a thermostat whose sensors go quiet repeats its holding duty, as a room over a switch.
 
 The duty is the share of time the device said it was heating while the room held its target. Blind,
-the room writes the device's top in the on-phase and the frost protection in the off-phase, so the
+the room writes the device's top in the on-phase and the away temperature in the off-phase, so the
 device's own control follows the cycle.
 """
 
@@ -114,13 +114,13 @@ class TheRememberedDutyTests(unittest.TestCase):
         self.assertLessEqual(blind[-1].delivered, regulation.deliverable_ceiling)
         self.assertLess(share_on(blind), 0.7)
 
-    def test_the_off_phase_never_goes_below_the_frost_protection(self) -> None:
+    def test_the_off_phase_writes_the_away_temperature(self) -> None:
         device = AThermostatThatSaysWhenItHeats(minimum=2.0, heats_for=30)
         room = a_room_that_held_its_target(device)
 
         written = [device_setpoint(d) for d in blind_for(room, device, 61, 60)]
 
-        self.assertEqual(min(s for s in written if s is not None), STANDARD.frost_protection)
+        self.assertEqual(min(s for s in written if s is not None), STANDARD.away_temperature)
 
     def test_only_a_share_measured_holding_the_target_is_remembered(self) -> None:
         # Flat out; far below the target, as the relay's full-output stage; a device that never says.
@@ -136,8 +136,8 @@ class TheRememberedDutyTests(unittest.TestCase):
             self.assertAlmostEqual(blind[0].duty, STANDARD.blind_last_resort_fraction)
 
 
-class TheRoomsFrostTemperatureTests(unittest.TestCase):
-    """The off-phase writes the frost temperature the add-on sent, not the house default."""
+class TheRoomsAwayTemperatureTests(unittest.TestCase):
+    """The off-phase writes the away temperature the add-on sent, not the house default."""
 
     def off_phase(self, minimum: float = 2.0, **regulation: object) -> float:
         device = AThermostatThatSaysWhenItHeats(minimum=minimum, heats_for=30)
@@ -146,22 +146,19 @@ class TheRoomsFrostTemperatureTests(unittest.TestCase):
         written = [device_setpoint(d) for d in blind_for(room, device, 61, 60)]
         return min(s for s in written if s is not None)
 
-    def test_the_room_s_own_frost_temperature_is_what_the_off_phase_writes(self) -> None:
-        self.assertEqual(self.off_phase(frost_temperature=8.0), 8.0)
+    def test_the_room_s_own_away_temperature_is_what_the_off_phase_writes(self) -> None:
+        self.assertEqual(self.off_phase(away_temperature=8.0), 8.0)
 
-    def test_no_frost_limit_writes_the_device_s_own_minimum(self) -> None:
-        self.assertEqual(self.off_phase(minimum=3.0, frost_temperature=8.0, frost_limit="off"), 3.0)
+    def test_an_away_temperature_below_the_device_s_minimum_writes_that_minimum(self) -> None:
+        self.assertEqual(self.off_phase(minimum=7.0, away_temperature=5.0), 7.0)
 
-    def test_a_frost_temperature_below_the_device_s_minimum_writes_that_minimum(self) -> None:
-        self.assertEqual(self.off_phase(minimum=7.0, frost_temperature=-10.0), 7.0)
-
-    def test_the_frost_temperature_survives_a_restart(self) -> None:
+    def test_the_away_temperature_survives_a_restart(self) -> None:
         room = RoomThermostat("stue", [THERMOSTAT])
-        room.set_regulation(frost_temperature=-4.0, frost_limit="off")
+        room.set_regulation(away_temperature=8.0)
 
         back = Regulation.from_dict(room.regulation.as_dict())
 
-        self.assertEqual((back.frost_temperature, back.frost_limit), (-4.0, False))
+        self.assertEqual(back.away_temperature, 8.0)
 
 
 class HowLongTheDutyIsKeptTests(unittest.TestCase):

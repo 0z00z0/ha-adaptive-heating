@@ -43,7 +43,7 @@ set_warming_rate:
       integration: adaptive_heating
   fields:
     degrees_per_hour:
-      required: true
+      required: false
       selector:
         number:
           min: 0.05
@@ -181,22 +181,14 @@ set_regulation:
         entity:
           domain: sensor
           device_class: temperature
-    frost_temperature:
+    away_temperature:
       required: false
       selector:
         number:
-          min: -20
+          min: 2
           max: 30
           step: 0.5
           unit_of_measurement: "°C"
-    frost_limit:
-      required: false
-      selector:
-        select:
-          translation_key: frost_limit
-          options:
-            - "on"
-            - "off"
     room_type:
       required: false
       selector:

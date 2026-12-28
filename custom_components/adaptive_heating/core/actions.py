@@ -34,8 +34,6 @@ BAND_LEARNING = ("resume", "reset")
 # What a mode is worth in a room with no reading at all, where another room takes a temperature.
 SWITCHED = ("on", "off")
 
-# Whether the room's frost temperature holds. Off leaves only the device's own minimum.
-FROST_LIMIT = ("on", "off")
 
 ROOM_TYPES = ("fast", "slow")
 
@@ -164,6 +162,8 @@ class Field:
 class Action:
     name: str
     fields: tuple[Field, ...] = field(default_factory=tuple)
+    # Changes how the house is set up, which the app's pages keep to administrators as well.
+    administrators_only: bool = False
 
     def fields_for_the_schema(self) -> dict[object, object]:
         """This action's own fields, for the platform's own entity-service helper to build from.
@@ -196,9 +196,11 @@ ACTIONS: tuple[Action, ...] = (
     Action(
         SET_WARMING_RATE,
         (
-            Field("degrees_per_hour", "number", True, 0.05, 20.0, 0.05),
+            # Left out, the room goes back to not measured.
+            Field("degrees_per_hour", "number", False, 0.05, 20.0, 0.05),
             Field("measured_at_outdoor", "number", False, -50.0, 50.0, 0.5),
         ),
+        administrators_only=True,
     ),
     Action(
         SET_REGULATION,
@@ -226,8 +228,7 @@ ACTIONS: tuple[Action, ...] = (
             Field("neighbour", "entity"),
             Field("outdoor_sensor", "entity"),
             # What a blind thermostat room's off-phase writes, the device's own minimum where it is higher.
-            Field("frost_temperature", "number", False, -20.0, 30.0, 0.5),
-            Field("frost_limit", "select", False, options=FROST_LIMIT),
+            Field("away_temperature", "number", False, 2.0, 30.0, 0.5),
             Field("room_type", "select", False, options=ROOM_TYPES),
             Field("slow_model", "select", False, options=SLOW_MODELS),
             Field("dead_time", "duration"),
@@ -243,9 +244,10 @@ ACTIONS: tuple[Action, ...] = (
             # Present means the call names every room slot; one it omits goes back to discovered.
             Field("left_out", "entities"),
         ),
+        administrators_only=True,
     ),
     Action(RETURN_TO_TARGET),
-    Action(MOVE_TO_AREA, (Field("area", "area", True),)),
+    Action(MOVE_TO_AREA, (Field("area", "area", True),), administrators_only=True),
 )
 
 # Called with no target. Both fields are label ids; an empty include label finds no room.
@@ -256,6 +258,7 @@ HOUSE_ACTIONS: tuple[Action, ...] = (
             Field("include_label", "label"),
             Field("exclude_label", "label"),
         ),
+        administrators_only=True,
     ),
 )
 

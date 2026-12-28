@@ -12,6 +12,7 @@ import unittest
 
 from _core import at
 from core.loop import HeaterLoop, RelayObservation
+from core.reasons import NotHeating
 from core.regulation import HoldingBehaviour, Regulation
 from core.sensors import SensorReading, read
 from core.thermostat import Command, RoomThermostat
@@ -25,6 +26,23 @@ def a_reading(temperature: float, minutes: float = 0.0):
 
 
 class TheRelayStateReachesTheDecisionTests(unittest.TestCase):
+    def test_a_room_whose_every_switch_is_silent_says_so_and_commands_none(self) -> None:
+        room = RoomThermostat("stue", ["switch.a", "switch.b"])
+        room.set_target(21.0, at())
+        silent = RelayObservation(None, None)
+        answering = RelayObservation(False, at(minutes=-60))
+
+        out = room.evaluate(at(), a_reading(18.0), relays={"switch.a": silent, "switch.b": silent})
+        self.assertFalse(out.heating)
+        self.assertIs(out.reason, NotHeating.THE_HEATER_IS_NOT_ANSWERING)
+        self.assertEqual(out.commands, ())
+
+        # Back on the mesh, the first pass commands it.
+        back = room.evaluate(
+            at(minutes=1), a_reading(18.0, 1), relays={"switch.a": answering, "switch.b": silent}
+        )
+        self.assertIn(Command("switch.a", True), back.commands)
+
     def test_a_relay_that_did_not_take_the_command_is_commanded_again(self) -> None:
         loop = HeaterLoop("switch.panel")
         regulation = Regulation()

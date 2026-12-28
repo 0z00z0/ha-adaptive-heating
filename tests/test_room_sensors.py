@@ -26,7 +26,7 @@ class RoomSensorTests(unittest.TestCase):
 
     def test_a_quiet_sensor_leaves_the_average_and_the_other_carries_the_room(self) -> None:
         reading = read(
-            [sensor("a", 20.0, reported=-90), sensor("b", 21.0, reported=-5, moved=-5)],
+            [sensor("a", 20.0, reported=-300), sensor("b", 21.0, reported=-5, moved=-5)],
             at(),
         )
         self.assertEqual(reading.temperature, 21.0)
@@ -62,8 +62,8 @@ class RoomSensorTests(unittest.TestCase):
         ids = ["dying", "healthy"]
         self.assertEqual(read(record.readings(ids, at(minutes=30)), at(minutes=30)).temperature, 21.5)
 
-        record.note("healthy", 20.2, at(minutes=61))
-        quiet = read(record.readings(ids, at(minutes=61)), at(minutes=61))
+        record.note("healthy", 20.2, at(minutes=241))
+        quiet = read(record.readings(ids, at(minutes=241)), at(minutes=241))
         self.assertEqual(quiet.temperature, 20.2)
         self.assertEqual(excluded_as(quiet, "dying"), SensorExclusion.QUIET)
 
@@ -104,7 +104,7 @@ class RoomSensorTests(unittest.TestCase):
 
     def test_a_room_whose_sensors_have_all_gone_quiet_has_no_reading(self) -> None:
         reading = read(
-            [sensor("a", 20.0, reported=-120), sensor("b", 21.0, reported=-300)],
+            [sensor("a", 20.0, reported=-250), sensor("b", 21.0, reported=-300)],
             at(),
         )
         self.assertFalse(reading.has_a_temperature)

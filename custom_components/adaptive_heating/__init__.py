@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -11,14 +11,17 @@ import voluptuous as vol
 from homeassistant.components.climate import DOMAIN as CLIMATE_DOMAIN
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import Event, HomeAssistant, ServiceCall, callback
-from homeassistant.exceptions import ServiceValidationError
+from homeassistant.exceptions import ServiceValidationError, Unauthorized, UnknownUser
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import label_registry as lr
 from homeassistant.helpers.event import async_track_state_change_event
-from homeassistant.helpers.service import async_register_platform_entity_service
+from homeassistant.helpers.service import (
+    async_register_admin_service,
+    async_register_platform_entity_service,
+)
 from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 
@@ -88,7 +91,9 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             DOMAIN,
             action.name,
             entity_domain=CLIMATE_DOMAIN,
-            func=f"async_{action.name}",
+            func=_for_administrators(hass, action)
+            if action.administrators_only
+            else f"async_{action.name}",
             # Only the helper's own builder produces a schema the platform accepts, and its
             # default refuses a field it does not know. Removing one instead is what lets a newer
             # add-on talk to an older integration without either half gating on a version.
@@ -116,7 +121,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             await _follow_the_registries(hass, entry)
 
     for action in action_table.HOUSE_ACTIONS:
-        hass.services.async_register(
+        async_register_admin_service(
+            hass,
             DOMAIN,
             action.name,
             set_labels,
@@ -124,6 +130,29 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         )
     await async_register_the_card(hass)
     return True
+
+
+def _for_administrators(
+    hass: HomeAssistant, action: action_table.Action
+) -> Callable[[Any, ServiceCall], Coroutine[Any, Any, None]]:
+    """The room action, refused to an account that is not an administrator.
+
+    The platform's own admin helper registers no entity action. As there, a call naming no account is
+    let through: an automation's, or Home Assistant's own.
+    """
+
+    async def checked(entity: Any, call: ServiceCall) -> None:
+        if call.context.user_id is not None:
+            user = await hass.auth.async_get_user(call.context.user_id)
+            if user is None:
+                raise UnknownUser(context=call.context)
+            if not user.is_admin:
+                raise Unauthorized(context=call.context, entity_id=entity.entity_id)
+        # The call also carries its target, which the entity is not handed.
+        fields = {one.name: call.data[one.name] for one in action.fields if one.name in call.data}
+        await getattr(entity, f"async_{action.name}")(**fields)
+
+    return checked
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -280,6 +309,7 @@ def _candidate(
         known.device_id,
         known.device_class or known.original_device_class,
         _members(state),
+        known.disabled_by is not None,
     )
 
 

@@ -28,7 +28,7 @@ class NotHeating(StrEnum):
     # What the three actions that need a number are refused with in such a room.
     THE_ROOM_HAS_NO_READING = "the_room_has_no_reading"
 
-    # A thermostat underneath that is unknown or unavailable. A switch has no such state of its own.
+    # A thermostat underneath that is unknown or unavailable, or every heater of the room.
     THE_HEATER_IS_NOT_ANSWERING = "the_heater_is_not_answering"
 
     # What a named heater set is refused with where another room already drives one of its heaters.

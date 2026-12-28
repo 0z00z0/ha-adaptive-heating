@@ -31,6 +31,8 @@ class Candidate:
     device_class: str | None = None
     # A group helper's own entity ids, read off its state. Empty for anything that is not a group.
     members: tuple[str, ...] = ()
+    # Disabled in Home Assistant, so it never gets a state and is no heater, answering or not.
+    disabled: bool = False
 
     @property
     def domain(self) -> str:
@@ -55,7 +57,10 @@ def rooms(
     include_label: str | None,
     exclude_label: str,
 ) -> dict[str, Room]:
-    """Every Area holding at least one labelled, available heater, keyed by area id.
+    """Every Area holding at least one labelled heater, keyed by area id.
+
+    A heater with no usable state is left out while the Area has one that answers. Where none does,
+    the room keeps them all, so its card can say the heater is not answering.
 
     Both labels are ids, as the app's label rule resolved them. No include label finds no room;
     the exclude label still wins over it.
@@ -79,19 +84,19 @@ def rooms(
         if exclude_label in set(area_labels):
             continue
         here = [candidate for candidate in labelled if candidate.area_id == area_id]
-        heaters = _one_per_device(
-            _opened(
-                (
-                    candidate
-                    for candidate in here
-                    if candidate.domain in HEATER_DOMAINS and candidate.available
-                ),
-                by_id,
-                area_id,
-                own_platform,
-                exclude_label,
+        labelled_heaters = [
+            candidate
+            for candidate in here
+            if candidate.domain in HEATER_DOMAINS and not candidate.disabled
+        ]
+        for answering_only in (True, False):
+            heaters = _one_per_device(
+                _opened(
+                    labelled_heaters, by_id, area_id, own_platform, exclude_label, answering_only
+                )
             )
-        )
+            if heaters:
+                break
         if not heaters:
             continue
         found[area_id] = Room(
@@ -113,10 +118,11 @@ def _opened(
     area_id: str,
     own_platform: str,
     exclude_label: str,
+    answering_only: bool,
 ) -> list[Candidate]:
     """A group of heaters stands for its members, each driven as a relay of its own.
 
-    Followed through nested groups. A member must be a live heater outside this integration, carry no
+    Followed through nested groups. A member must be a heater outside this integration, carry no
     exclude label and sit in no other Area; the include label is not asked of it. The same rule as the
     add-on's resolver.
     """
@@ -127,6 +133,8 @@ def _opened(
         if candidate.entity_id in seen:
             return
         seen.add(candidate.entity_id)
+        if answering_only and not candidate.available:
+            return
         if not candidate.members:
             taken.setdefault(candidate.entity_id, candidate)
             return
@@ -135,7 +143,7 @@ def _opened(
             if (
                 member is None
                 or member.domain not in HEATER_DOMAINS
-                or not member.available
+                or member.disabled
                 or member.platform == own_platform
                 or exclude_label in member.labels
                 or member.area_id not in (None, area_id)
@@ -197,6 +205,7 @@ def heaters_without_a_state(
             candidate.entity_id
             for candidate in entities
             if not candidate.available
+            and not candidate.disabled
             and not candidate.hidden
             and candidate.platform != own_platform
             and candidate.domain in HEATER_DOMAINS

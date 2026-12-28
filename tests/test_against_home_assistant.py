@@ -26,6 +26,7 @@ This file skips itself where Home Assistant is not installed, which is the ordin
 from __future__ import annotations
 
 import unittest
+from unittest.mock import patch
 
 try:
     # Running the rules needs none of these. `unittest.SkipTest` is what both runners honour at
@@ -35,7 +36,7 @@ try:
 except ImportError as missing:
     raise unittest.SkipTest(str(missing)) from missing
 
-from datetime import datetime  # noqa: E402
+from datetime import datetime, timedelta  # noqa: E402
 
 import voluptuous  # noqa: E402
 from homeassistant.components.climate import ClimateEntityFeature  # noqa: E402
@@ -46,8 +47,8 @@ from homeassistant.components.climate.const import (  # noqa: E402
     PRESET_SLEEP,
 )
 from homeassistant.const import ATTR_TEMPERATURE  # noqa: E402
-from homeassistant.core import HomeAssistant  # noqa: E402
-from homeassistant.exceptions import ServiceValidationError  # noqa: E402
+from homeassistant.core import Context, HomeAssistant  # noqa: E402
+from homeassistant.exceptions import ServiceValidationError, Unauthorized  # noqa: E402
 from homeassistant.helpers import area_registry as ar  # noqa: E402
 from homeassistant.helpers import entity_registry as er  # noqa: E402
 from homeassistant.helpers import issue_registry as ir  # noqa: E402
@@ -96,11 +97,11 @@ def a_heater(
         "shelly",
         object_id,
         suggested_object_id=object_id,
-        labels={HEATING_LABEL} if labels is None else labels,
     )
     registry.async_update_entity(
         known.entity_id,
         area_id=area_id,
+        labels={HEATING_LABEL} if labels is None else labels,
         hidden_by=er.RegistryEntryHider.USER if hidden else None,
     )
     hass.states.async_set(known.entity_id, state)
@@ -114,10 +115,9 @@ def a_temperature_sensor(hass: HomeAssistant, area_id: str, object_id: str, valu
         "shelly",
         object_id,
         suggested_object_id=object_id,
-        labels={HEATING_LABEL},
         original_device_class="temperature",
     )
-    registry.async_update_entity(known.entity_id, area_id=area_id)
+    registry.async_update_entity(known.entity_id, area_id=area_id, labels={HEATING_LABEL})
     hass.states.async_set(known.entity_id, value, {"device_class": "temperature"})
     return known.entity_id
 
@@ -207,15 +207,134 @@ async def test_an_area_carrying_the_exclude_label_creates_no_room(hass: HomeAssi
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")
-async def test_an_area_whose_only_heater_is_unavailable_creates_no_room(
-    hass: HomeAssistant,
+async def test_an_area_whose_only_heater_is_unavailable_has_a_room_saying_so(
+    hass: HomeAssistant, freezer: object
 ) -> None:
     assert await async_setup_component(hass, DOMAIN, {})
     bod = an_area(hass, "Bod")
-    a_heater(hass, bod, "bod_panel", state="unavailable")
+    heater = a_heater(hass, bod, "bod_panel", state="unavailable")
+    a_temperature_sensor(hass, bod, "bod_temperatur", "1.0")
+    calls = async_mock_service(hass, "switch", "turn_on")
     await the_house(hass)
 
-    assert the_room(hass, bod) is None
+    room = hass.states.get(the_room(hass, bod))
+    assert room.state == "heat"
+    assert room.attributes["hvac_action"] == "idle"
+    assert the_reason(hass, bod) == str(NotHeating.THE_HEATER_IS_NOT_ANSWERING)
+    assert calls == []
+
+    hass.states.async_set(heater, "off")
+    await hass.async_block_till_done()
+    assert the_reason(hass, bod) != str(NotHeating.THE_HEATER_IS_NOT_ANSWERING)
+
+    # A relay just heard from is guarded first.
+    for _ in range(30):
+        freezer.tick(EVALUATION_INTERVAL)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+    assert calls
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_the_setup_actions_refuse_an_account_that_is_no_administrator(
+    hass: HomeAssistant, hass_read_only_user: object, hass_admin_user: object
+) -> None:
+    assert await async_setup_component(hass, DOMAIN, {})
+    stue = an_area(hass, "Stue")
+    bad = an_area(hass, "Bad")
+    a_heater(hass, stue, "stue_panel")
+    a_temperature_sensor(hass, stue, "stue_temperatur", "19.0")
+    await the_house(hass)
+    room = the_room(hass, stue)
+    # May control every entity, and still no administrator.
+    member = hass_read_only_user
+    member.mock_policy({"entities": True})
+    setup = {
+        table.SET_REGULATION: {"entity_id": room, "band": 0.7},
+        table.SET_WARMING_RATE: {"entity_id": room, "degrees_per_hour": 1.5},
+        table.MOVE_TO_AREA: {"entity_id": room, "area": bad},
+        table.SET_LABELS: {"include_label": "nothing"},
+    }
+
+    def drawn() -> dict[str, object]:
+        attributes = dict(hass.states.get(room).attributes)
+        return {one: attributes[one] for one in (ATTR_BAND, "warming_rate", ATTR_AREA_ID)}
+
+    before = drawn()
+    for action, data in setup.items():
+        with pytest.raises(Unauthorized):
+            await hass.services.async_call(
+                DOMAIN, action, data, blocking=True, context=Context(user_id=member.id)
+            )
+        assert drawn() == before, action
+
+    # Temperature, hold and warm-up stay open to the same account.
+    as_member = Context(user_id=member.id)
+    await hass.services.async_call(
+        DOMAIN, table.HOLD_TEMPERATURE,
+        {"entity_id": room, "temperature": 22.0, "duration": {"hours": 1}},
+        blocking=True, context=as_member,
+    )
+    assert hass.states.get(room).attributes["temperature"] == 22.0
+    await hass.services.async_call(
+        DOMAIN, table.RETURN_TO_TARGET, {"entity_id": room}, blocking=True, context=as_member
+    )
+    await hass.services.async_call(
+        DOMAIN, table.WARM_ROOM_BY,
+        {"entity_id": room, "temperature": 23.0, "by_time": dt_util.now() + timedelta(minutes=1)},
+        blocking=True, context=as_member,
+    )
+    assert hass.states.get(room).attributes["warm_up"]["temperature"] == 23.0
+
+    # An administrator, as the app's own user is, and an automation, which names no account.
+    await hass.services.async_call(
+        DOMAIN, table.SET_REGULATION, setup[table.SET_REGULATION],
+        blocking=True, context=Context(user_id=hass_admin_user.id),
+    )
+    await hass.services.async_call(
+        DOMAIN, table.SET_WARMING_RATE, setup[table.SET_WARMING_RATE], blocking=True
+    )
+    assert drawn() == {ATTR_BAND: 0.7, "warming_rate": 1.5, ATTR_AREA_ID: stue}
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_a_room_whose_evaluations_fail_says_when_the_last_one_was(
+    hass: HomeAssistant, freezer: object
+) -> None:
+    assert await async_setup_component(hass, DOMAIN, {})
+    stue = an_area(hass, "Stue")
+    a_heater(hass, stue, "stue_panel")
+    a_temperature_sensor(hass, stue, "stue_temperatur", "19.0")
+    await the_house(hass)
+
+    def told() -> str | None:
+        return hass.states.get(the_room(hass, stue)).attributes["not_evaluated_since"]
+
+    async def clock_passes(count: int) -> None:
+        for _ in range(count):
+            freezer.tick(EVALUATION_INTERVAL)
+            async_fire_time_changed(hass)
+            await hass.async_block_till_done()
+
+    await clock_passes(12)
+    assert told() is None
+
+    last = dt_util.utcnow()
+    # The failing passes are the point, so the fixture is not told of them.
+    reports = hass.loop.get_exception_handler()
+    hass.loop.set_exception_handler(lambda loop, context: None)
+    with patch(
+        "custom_components.adaptive_heating.core.thermostat.RoomThermostat.evaluate",
+        side_effect=RuntimeError("stopped"),
+    ):
+        await clock_passes(9)
+        assert told() is None
+        await clock_passes(2)
+        assert datetime.fromisoformat(told()) == last
+    hass.loop.set_exception_handler(reports)
+
+    await clock_passes(1)
+    assert told() is None
 
 
 @pytest.mark.usefixtures("enable_custom_integrations")

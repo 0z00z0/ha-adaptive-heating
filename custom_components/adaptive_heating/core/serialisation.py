@@ -4,6 +4,25 @@ from __future__ import annotations
 
 import asyncio
 from collections.abc import Awaitable, Callable
+from datetime import datetime
+
+from .defaults import STANDARD
+
+
+class LastEvaluation:
+    """When the room last finished an evaluation, said only once it has stopped finishing them."""
+
+    def __init__(self) -> None:
+        self._at: datetime | None = None
+
+    def finished(self, now: datetime) -> None:
+        self._at = now
+
+    def stopped_since(self, now: datetime) -> datetime | None:
+        """The last evaluation where it is too long ago, and nothing while the room is evaluated."""
+        if self._at is None or now - self._at < STANDARD.evaluation_stopped_after:
+            return None
+        return self._at
 
 
 class OneAtATime:

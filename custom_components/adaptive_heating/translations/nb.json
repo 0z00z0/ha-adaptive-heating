@@ -140,12 +140,6 @@
         "off": "Av"
       }
     },
-    "frost_limit": {
-      "options": {
-        "on": "Frosttemperaturen gjelder",
-        "off": "Ingen grense"
-      }
-    },
     "room_type": {
       "options": {
         "fast": "Rask",
@@ -194,7 +188,7 @@
       "fields": {
         "degrees_per_hour": {
           "name": "Grader i timen",
-          "description": "Hvor fort temperaturen stiger."
+          "description": "Hvor fort temperaturen stiger. Utelates for å gå tilbake til ikke målt."
         },
         "measured_at_outdoor": {
           "name": "Målt ved",
@@ -212,7 +206,7 @@
         },
         "band": {
           "name": "Slingringsmonn",
-          "description": "Hvor langt rommet kan avvike fra måltemperaturen til hver side. En verdi som settes her, låses."
+          "description": "Antall grader mellom der varmen slås på og der den slås av."
         },
         "band_learning": {
           "name": "Måling av slingringsmonn",
@@ -278,13 +272,9 @@
           "name": "Uteføler",
           "description": "Bestemmer hvor hardt rommet varmer for å holde temperaturen. Tom tekst fjerner den."
         },
-        "frost_temperature": {
-          "name": "Frosttemperatur",
+        "away_temperature": {
+          "name": "Bortetemperatur",
           "description": "Det termostaten stilles på når rommet mangler måling eller hviler mellom oppvarminger."
-        },
-        "frost_limit": {
-          "name": "Frostgrense",
-          "description": "Av lar bare termostatens egen laveste innstilling gjelde."
         },
         "room_type": {
           "name": "Romtype",

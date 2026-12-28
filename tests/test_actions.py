@@ -59,6 +59,41 @@ class ActionTests(unittest.TestCase):
         self.assertAlmostEqual(plan.reaches, 17.8)
         self.assertAlmostEqual(plan.short_by, 7.2)
 
+    def test_a_temperature_set_during_a_warm_up_ends_it_and_holds_at_once(self) -> None:
+        self.thermostat.warm_room_by(26.0, at(minutes=10), at())
+        self.assertEqual(self.thermostat.evaluate(at(minutes=1), room(17.0, 1)).target, 26.0)
+
+        self.thermostat.set_target(18.5, at(minutes=2))
+
+        self.assertIsNone(self.thermostat.warm_up)
+        self.assertEqual(self.thermostat.evaluate(at(minutes=2), room(17.0, 2)).target, 18.5)
+
+    def test_a_temperature_set_before_a_planned_warm_up_starts_leaves_the_plan(self) -> None:
+        self.thermostat.set_warming_rate(2.0, 0.0)
+        self.thermostat.warm_room_by(21.0, at(hours=6), at())
+
+        self.thermostat.set_target(16.0, at(hours=1))
+
+        self.assertEqual(self.thermostat.evaluate(at(hours=4), room(17.0, 240)).target, 21.0)
+
+    def test_a_warming_rate_left_out_puts_the_room_back_to_not_measured(self) -> None:
+        call = next(one for one in table.ACTIONS if one.name == table.SET_WARMING_RATE)
+        voluptuous.Schema(call.fields_for_the_schema())({})
+        self.thermostat.set_warming_rate(3.5, -4.0)
+
+        self.thermostat.set_warming_rate(None, None)
+
+        self.assertEqual(self.thermostat.warming_rate, RoomThermostat("bad", []).warming_rate)
+        self.assertFalse(self.thermostat.warming_rate.measured)
+
+    def test_the_actions_that_change_the_setup_are_for_administrators(self) -> None:
+        kept = {one.name for one in table.ACTIONS + table.HOUSE_ACTIONS if one.administrators_only}
+
+        self.assertEqual(
+            kept,
+            {table.SET_WARMING_RATE, table.SET_REGULATION, table.MOVE_TO_AREA, table.SET_LABELS},
+        )
+
     def test_holding_a_temperature_falls_back_to_the_target_when_it_expires(self) -> None:
         self.thermostat.hold_temperature(22.0, timedelta(hours=2), at())
 

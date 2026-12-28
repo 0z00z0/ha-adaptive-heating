@@ -97,6 +97,8 @@ class RoomThermostat:
         self.warming_rate = WarmingRate(defaults.warming_rate_by_hand, None, False)
         self.warm_up: WarmUp | None = None
         self.hold: TimedHold | None = None
+        # The card was switched to heat, which answers for a room with no reading until the app names a mode.
+        self.told_on = False
         self.freshness = FreshnessRecord(defaults)
         self.power = PowerWatch(defaults)
         self.reading: RoomReading = NO_READING
@@ -161,10 +163,14 @@ class RoomThermostat:
 
     def switch_on(self, now: datetime) -> None:
         self.switched_on = True
+        self.told_on = True
 
     def set_target(self, temperature: float, at: datetime) -> None:
+        """Ends a warm-up that is running. One planned for later still starts on time."""
         self.target = temperature
         self.target_set_at = at
+        if self.warm_up is not None and self.warm_up.running(at):
+            self.warm_up = None
 
     def set_preset(self, preset: str, at: datetime) -> None:
         """Held on this room until something writes another: a boundary or a change for the house."""
@@ -191,8 +197,14 @@ class RoomThermostat:
         self.hold = TimedHold(temperature, now + duration)
         return self.hold
 
-    def set_warming_rate(self, degrees_per_hour: float, measured_at_outdoor: float | None) -> None:
+    def set_warming_rate(
+        self, degrees_per_hour: float | None, measured_at_outdoor: float | None
+    ) -> None:
+        """No rate at all puts the room back to not measured."""
         self._refuse_without_a_reading()
+        if degrees_per_hour is None:
+            self.warming_rate = WarmingRate(self._defaults.warming_rate_by_hand, None, False)
+            return
         self.warming_rate = WarmingRate(degrees_per_hour, measured_at_outdoor, True)
 
     def set_regulation(self, **fields: object) -> Regulation:
@@ -206,8 +218,6 @@ class RoomThermostat:
             known["behaviour"] = HoldingBehaviour(str(known["behaviour"]))
         if "switched" in known:
             known["switched"] = Switched(str(known["switched"]))
-        if "frost_limit" in known:
-            known["frost_limit"] = str(known["frost_limit"]) == "on"
         if "room_type" in known:
             known["room_type"] = RoomType(str(known["room_type"]))
         if "slow_model" in known:
@@ -339,6 +349,8 @@ class RoomThermostat:
             and (reading.temperature is None or reading.temperature < self.warm_up.temperature)
         )
         regulation = replace(self.regulation, band=self.band_learning.in_force)
+        if self.no_reading_at_all and self.told_on and regulation.switched is None:
+            regulation = replace(regulation, switched=Switched.ON)
         loop_target = target
         paced: tuple[float, Stage] | None = None
         floor_cut = False
@@ -349,8 +361,15 @@ class RoomThermostat:
 
         decisions: list[LoopDecision] = []
         commands: list[Command] = []
+        silent = self._no_heater_answers(relays or {})
         for loop in self.loops:
-            if paced is not None and isinstance(loop, HeaterLoop):
+            if silent and isinstance(loop, HeaterLoop):
+                # A command now is lost and counts as one the relay did not take.
+                decision = LoopDecision(
+                    False, 0.0, 0.0, Stage.NOT_HEATING, NotHeating.THE_HEATER_IS_NOT_ANSWERING,
+                    False, False,
+                )
+            elif paced is not None and isinstance(loop, HeaterLoop):
                 decision = loop.evaluate(
                     now, reading.temperature, loop_target, effective_outdoor, regulation, paced=paced
                 )
@@ -424,8 +443,8 @@ class RoomThermostat:
             band = replace(
                 regulation, behaviour=HoldingBehaviour.BAND, band=self._defaults.band_ceiling
             )
-            # Nothing says how warm the floor runs, so only frost protection heats it.
-            loop_target = min(target, regulation.frost_temperature) if floor_lost else target
+            # Nothing says how warm the floor runs, so it is heated no further than the away temperature.
+            loop_target = min(target, regulation.away_temperature) if floor_lost else target
             paced = (0.0, Stage.BAND) if floor_cut else None
             return band, loop_target, at_full_output and not floor_lost, paced, floor_cut
         warming = self.warm_up is not None and self.warm_up.running(now)
@@ -567,6 +586,14 @@ class RoomThermostat:
             return True
         return bool(reading.left_out) or not reading.has_a_temperature or self.power.fault is not None
 
+    def _no_heater_answers(
+        self, relays: dict[str, RelayObservation | ThermostatObservation]
+    ) -> bool:
+        return bool(self.loops) and all(
+            loop.heater_id in relays and not _answers(relays[loop.heater_id])
+            for loop in self.loops
+        )
+
     def _a_thermostat_is_not_answering(self) -> bool:
         return any(
             isinstance(loop, SetpointLoop) and not loop.observed.answering for loop in self.loops
@@ -631,6 +658,7 @@ class RoomThermostat:
     def as_dict(self) -> dict[str, object]:
         return {
             "switched_on": self.switched_on,
+            "told_on": self.told_on,
             "target": self.target,
             "target_set_at": None if self.target_set_at is None else self.target_set_at.isoformat(),
             "preset": self.preset,
@@ -655,6 +683,7 @@ class RoomThermostat:
         if not stored:
             return
         self.switched_on = bool(stored.get("switched_on", True))
+        self.told_on = bool(stored.get("told_on", False))
         written = stored.get("target")
         if written is not None:
             with suppress(TypeError, ValueError):

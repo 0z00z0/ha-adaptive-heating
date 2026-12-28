@@ -13,9 +13,10 @@ from datetime import timedelta
 
 from _core import at
 from core.defaults import STANDARD
-from core.loop import Stage
+from core.loop import RelayObservation, Stage
 from core.reasons import NotHeating, Refused
 from core.sensors import NO_READING, SensorReading, read
+from core.setpoint import observe
 from core.thermostat import RoomThermostat
 
 
@@ -24,6 +25,32 @@ def a_room_with_no_reading() -> RoomThermostat:
 
 
 class ARoomWithNoReading(unittest.TestCase):
+    def test_its_card_switched_off_and_on_again_heats_with_no_mode_named(self) -> None:
+        heaters = {
+            "switch.bedroom_heat": lambda on: RelayObservation(on, at(hours=-1)),
+            "climate.bedroom": lambda on: observe("heat" if on else "off", {"temperature": 20.0}),
+        }
+        for heater, seen in heaters.items():
+            with self.subTest(heater):
+                thermostat = RoomThermostat("soverom_2", [heater], no_reading_at_all=True)
+                on = True
+                for minute, change in ((0, None), (10, "off"), (20, "on"), (30, None)):
+                    if change == "off":
+                        thermostat.switch_off(at(minutes=minute))
+                    elif change == "on":
+                        # A restart in between keeps what the card was told.
+                        thermostat.switch_on(at(minutes=minute))
+                        restored = RoomThermostat("soverom_2", [heater], no_reading_at_all=True)
+                        restored.restore(thermostat.as_dict(), at(minutes=minute))
+                        thermostat = restored
+                    decision = thermostat.evaluate(
+                        at(minutes=minute), NO_READING, relays={heater: seen(on)}
+                    )
+                    for command in decision.commands:
+                        on = command.closed
+                    self.assertEqual(on, change != "off", f"minute {minute}")
+                self.assertTrue(decision.heating)
+
     def test_it_is_switched_on_and_off_rather_than_pacing_a_cycle(self) -> None:
         thermostat = a_room_with_no_reading()
         thermostat.set_regulation(switched="on")

@@ -11,7 +11,20 @@ import asyncio
 import unittest
 
 from _core import at  # noqa: F401 - keeps the component folder on the path
-from core.serialisation import OneAtATime
+from core.serialisation import LastEvaluation, OneAtATime
+
+
+class ARoomThatStoppedBeingEvaluatedTests(unittest.TestCase):
+    def test_it_is_told_with_its_last_evaluation_only_once_ten_clock_passes_are_missed(self) -> None:
+        last = LastEvaluation()
+        self.assertIsNone(last.stopped_since(at()))
+
+        last.finished(at())
+        self.assertIsNone(last.stopped_since(at(seconds=299)))
+        self.assertEqual(last.stopped_since(at(minutes=5)), at())
+
+        last.finished(at(minutes=6))
+        self.assertIsNone(last.stopped_since(at(minutes=7)))
 
 
 class TwoEvaluationsOfOneRoomTests(unittest.IsolatedAsyncioTestCase):
