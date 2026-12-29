@@ -22,6 +22,7 @@
           "replace_thermostats": "Replace old thermostats"
         },
         "data_description": {
+          "heaters": "Unticked heaters lose the label.",
           "label": "Left empty: Heating.",
           "replace_thermostats": "{thermostats}"
         }
@@ -35,6 +36,7 @@
           "replace_thermostats": "Replace old thermostats"
         },
         "data_description": {
+          "heaters": "Unticked heaters lose the label.",
           "replace_thermostats": "{thermostats}"
         }
       },

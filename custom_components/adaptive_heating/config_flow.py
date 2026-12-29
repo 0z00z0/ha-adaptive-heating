@@ -38,6 +38,8 @@ class AdaptiveHeatingConfigFlow(ConfigFlow, domain=DOMAIN):
 
     # Set by "start from every heater": the heaters form opens with every candidate ticked.
     _every = False
+    # Every heater and sensor a form has shown ticked. Only one of these can have its tick taken away.
+    _shown_ticked: frozenset[str] = frozenset()
     # The old thermostats the form last named. A box ticked over other names consents to nothing.
     _named: list[str] = []
 
@@ -73,7 +75,7 @@ class AdaptiveHeatingConfigFlow(ConfigFlow, domain=DOMAIN):
             return self.async_create_entry(title="Adaptive Heating", data={})
 
         return await self._pick(
-            "rooms", label, user_input, finish, untick=False, choosable=True, shown=shown
+            "rooms", label, user_input, finish, choosable=True, shown=shown
         )
 
     async def async_step_rooms_labelled(
@@ -84,9 +86,7 @@ class AdaptiveHeatingConfigFlow(ConfigFlow, domain=DOMAIN):
         async def finish(_written: str) -> ConfigFlowResult:
             return self.async_create_entry(title="Adaptive Heating", data={})
 
-        return await self._pick(
-            "rooms_labelled", stored["include_label"], user_input, finish, untick=False
-        )
+        return await self._pick("rooms_labelled", stored["include_label"], user_input, finish)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
@@ -122,7 +122,6 @@ class AdaptiveHeatingConfigFlow(ConfigFlow, domain=DOMAIN):
             label_to_reconfigure(include, existing),
             user_input,
             finish,
-            untick=True,
         )
 
     async def _pick(
@@ -131,7 +130,6 @@ class AdaptiveHeatingConfigFlow(ConfigFlow, domain=DOMAIN):
         label: str | None,
         user_input: dict[str, Any] | None,
         finish: Any,
-        untick: bool,
         choosable: bool = False,
         shown: str | None = None,
     ) -> ConfigFlowResult:
@@ -211,12 +209,13 @@ class AdaptiveHeatingConfigFlow(ConfigFlow, domain=DOMAIN):
             elif not replacing or (REPLACE in user_input and replacing == self._named):
                 # Made only once the rest is accepted, so a refused form creates nothing.
                 written = label or self._the_heating_label()
-                self._write(entities, written, picked, ticked, untick)
+                self._write(entities, written, picked, ticked)
                 if replacing and user_input[REPLACE]:
                     await self._replace(entities, replacing)
                 return await finish(written)
             # Otherwise a heater picked now has an old thermostat: the form returns to name it.
             ticked = {HEATERS: heaters, TEMPERATURE_SENSORS: sensors}
+        self._shown_ticked = self._shown_ticked.union(ticked[HEATERS], ticked[TEMPERATURE_SENSORS])
         self._named = replacing
         placeholders["thermostats"] = ", ".join(self._name(one) for one in replacing)
 
@@ -350,10 +349,10 @@ class AdaptiveHeatingConfigFlow(ConfigFlow, domain=DOMAIN):
         label: str,
         picked: list[str],
         ticked: dict[str, list[str]],
-        untick: bool,
     ) -> None:
-        shown = ticked[HEATERS] + ticked[TEMPERATURE_SENSORS]
-        unticked = [one for one in shown if one not in picked] if untick else []
+        # A label picked on the form can already sit on entities the form never showed: those keep it.
+        labelled = ticked[HEATERS] + ticked[TEMPERATURE_SENSORS]
+        unticked = [one for one in labelled if one in self._shown_ticked and one not in picked]
         current = {
             one: known.labels
             for one in picked + unticked

@@ -22,6 +22,7 @@
           "replace_thermostats": "Erstatt gamle termostater"
         },
         "data_description": {
+          "heaters": "Uten hake mister varmekilden etiketten.",
           "label": "Tom: Heating.",
           "replace_thermostats": "{thermostats}"
         }
@@ -35,6 +36,7 @@
           "replace_thermostats": "Erstatt gamle termostater"
         },
         "data_description": {
+          "heaters": "Uten hake mister varmekilden etiketten.",
           "replace_thermostats": "{thermostats}"
         }
       },
