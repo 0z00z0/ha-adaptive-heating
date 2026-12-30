@@ -56,6 +56,10 @@ class Regulation:
     full_output_below: float = STANDARD.full_output_below
     shortest_time_between_relay_changes: timedelta = STANDARD.shortest_time_between_relay_changes
 
+    # The app commands this room: its switch and the master switch are on. Only then does an outlet switched
+    # on manually start a boost. Absent means no boost until the app has sent it.
+    commanded_by_the_app: bool = False
+
     # What a mode is worth in a room with no reading at all. Only the planner sets it, and only for such
     # a room, so a room whose sensors have merely gone quiet still repeats its holding duty.
     switched: Switched | None = None
@@ -213,6 +217,7 @@ class Regulation:
             "floor_limit": self.floor_limit,
             "floor_rise_per_degree": self.floor_rise_per_degree,
             "left_out": list(self.left_out),
+            "commanded_by_the_app": self.commanded_by_the_app,
         }
 
     @classmethod
@@ -261,6 +266,7 @@ class Regulation:
                 floor_limit=_optional_float(stored, "floor_limit"),
                 floor_rise_per_degree=_optional_float(stored, "floor_rise_per_degree"),
                 left_out=tuple(str(one) for one in stored.get("left_out") or ()),  # type: ignore[union-attr]
+                commanded_by_the_app=bool(stored.get("commanded_by_the_app", False)),
             )
         except (TypeError, ValueError):
             return standing

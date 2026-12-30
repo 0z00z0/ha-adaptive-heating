@@ -159,6 +159,9 @@ class HeaterLoop(RemembersHoldingDuties):
         self.untaken = 0
         self._commanded: bool | None = None
         self._commanded_at: datetime | None = None
+        # The newest command, kept after the relay has shown it: `see` clears `_commanded`.
+        self.last_commanded: bool | None = None
+        self.last_commanded_at: datetime | None = None
         self._start_remembering()
 
     def see(self, observed: RelayObservation | None) -> None:
@@ -191,6 +194,23 @@ class HeaterLoop(RemembersHoldingDuties):
         self.last_change_at = now
         self._commanded = closed
         self._commanded_at = now
+        self.last_commanded = closed
+        self.last_commanded_at = now
+
+    def commanded_around(self, closed: bool, at: datetime, regulation: Regulation) -> bool:
+        """Whether a change of the relay to `closed` at `at` is this loop's own.
+
+        Any command under the echo time is taken for the cause, whichever way it went. A matching
+        command stays the cause for one relay guard, so a switch that reports late is not read as a person.
+        """
+        if self.last_commanded_at is None:
+            return False
+        age = at - self.last_commanded_at
+        if age < timedelta(0):
+            return False
+        if age < self._defaults.own_command_echo:
+            return True
+        return self.last_commanded == closed and age < regulation.shortest_time_between_relay_changes
 
     def _backing_off(self, now: datetime, regulation: Regulation) -> bool:
         if self._commanded_at is None:

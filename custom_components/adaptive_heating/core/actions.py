@@ -147,6 +147,8 @@ class Field:
             return vol.All(as_duration, at_least(timedelta(seconds=self.minimum)))
         if self.kind == "select":
             return vol.In(self.options)
+        if self.kind == "boolean":
+            return vol.Boolean()
         if self.kind == "entity":
             return as_entity_id
         if self.kind == "entities":
@@ -243,6 +245,8 @@ ACTIONS: tuple[Action, ...] = (
             Field("floor_rise_per_degree", "number", False, 0.0, 5.0, 0.01),
             # Present means the call names every room slot; one it omits goes back to discovered.
             Field("left_out", "entities"),
+            # Whether the app commands this room; a heater outlet switched on manually starts a boost only then.
+            Field("commanded_by_the_app", "boolean"),
         ),
         administrators_only=True,
     ),

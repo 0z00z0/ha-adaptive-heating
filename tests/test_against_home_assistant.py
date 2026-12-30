@@ -969,3 +969,40 @@ async def test_a_disabled_thermostat_naming_the_heater_does_not_drive_it(
 
     seen = hass.states.get(the_room(hass, stue)).attributes["driven_elsewhere"]
     assert list(seen) == ([] if disabled else [heater])
+
+
+@pytest.mark.usefixtures("enable_custom_integrations")
+async def test_only_a_person_switching_an_outlet_starts_and_ends_a_boost(hass: HomeAssistant) -> None:
+    assert await async_setup_component(hass, DOMAIN, {})
+    stue = an_area(hass, "Stue")
+    heater = a_heater(hass, stue, "stue_panel")
+    await the_house(hass)
+    room = the_room(hass, stue)
+    await hass.services.async_call(
+        DOMAIN, table.SET_REGULATION, {"entity_id": room, "commanded_by_the_app": True}, blocking=True
+    )
+
+    async def switched(state: str, context: Context | None = None) -> str | None:
+        hass.states.async_set(heater, state, context=context)
+        await hass.async_block_till_done()
+        return hass.states.get(room).attributes["preset_mode"]
+
+    # An automation: a change with a parent, and one under a context seen in `automation_triggered`.
+    assert await switched("on", Context(parent_id="an-automation")) is None
+    assert await switched("off", Context(parent_id="an-automation")) is None
+    time_triggered = Context()
+    hass.bus.async_fire("automation_triggered", {}, context=time_triggered)
+    await hass.async_block_till_done()
+    assert await switched("on", time_triggered) is None
+    assert await switched("off", time_triggered) is None
+
+    # Unknown, unavailable or missing to on, and the other way, is not a switch.
+    assert await switched("unavailable") is None
+    assert await switched("on", Context(user_id="a-person")) is None
+    assert await switched("unavailable") is None
+    assert await switched("off") is None
+
+    # A person: with a user and no parent, and with no mark at all.
+    assert await switched("on", Context(user_id="a-person")) == "boost"
+    assert await switched("off") is None
+    assert await switched("on") == "boost"

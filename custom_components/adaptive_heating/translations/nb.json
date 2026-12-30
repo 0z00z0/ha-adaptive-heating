@@ -325,6 +325,10 @@
         "left_out": {
           "name": "Holdt utenfor",
           "description": "Styres eller leses aldri, selv om de blir funnet."
+        },
+        "commanded_by_the_app": {
+          "name": "Styres av appen",
+          "description": "Om appen styrer dette rommet. Et varmeuttak som slås på manuelt starter bare da en boost."
         }
       }
     },

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from collections import deque
 from collections.abc import Callable, Coroutine
 from dataclasses import dataclass, field, replace
 from typing import Any
@@ -56,6 +57,8 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 UNUSABLE = ("unknown", "unavailable", "")
 
+EVENT_AUTOMATION_TRIGGERED = "automation_triggered"
+
 
 @dataclass(slots=True)
 class House:
@@ -77,6 +80,8 @@ class House:
     # The room's reason sensor, keyed by room id: the loop tells it, and a room going away removes it.
     reason_sensors: dict[str, Any] = field(default_factory=dict)
     stop_waiting_for_states: Callable[[], None] | None = None
+    # The newest context ids of automations that ran. A change at an outlet under one of them is an automation's.
+    automation_contexts: deque[str] = field(default_factory=lambda: deque(maxlen=256))
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -187,6 +192,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await _follow_the_device(hass, entry, event.data["device_id"])
 
     entry.async_on_unload(hass.bus.async_listen(dr.EVENT_DEVICE_REGISTRY_UPDATED, a_device_moved))
+
+    @callback
+    def an_automation_ran(event: Event) -> None:
+        house.automation_contexts.append(event.context.id)
+
+    entry.async_on_unload(hass.bus.async_listen(EVENT_AUTOMATION_TRIGGERED, an_automation_ran))
     _wait_for_heaters_without_a_state(hass, entry)
     entry.async_on_unload(lambda: _stop_waiting(house))
     return True

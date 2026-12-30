@@ -325,6 +325,10 @@
         "left_out": {
           "name": "Left out",
           "description": "Never driven or read, even when found."
+        },
+        "commanded_by_the_app": {
+          "name": "Commanded by the app",
+          "description": "Whether the app commands this room. A heater outlet switched on manually starts a boost only then."
         }
       }
     },

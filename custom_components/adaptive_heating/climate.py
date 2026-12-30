@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import operator
+from collections import deque
 from collections.abc import Callable
 from datetime import datetime, time, timedelta
 from functools import reduce
@@ -18,7 +19,7 @@ from homeassistant.components.climate import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import ATTR_TEMPERATURE, STATE_OFF, STATE_ON, UnitOfTemperature
-from homeassistant.core import CALLBACK_TYPE, CoreState, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, Context, CoreState, Event, HomeAssistant, callback
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -124,6 +125,8 @@ class AdaptiveHeatingThermostat(ClimateEntity):
         self._last_evaluation = LastEvaluation()
         self._watching_states: CALLBACK_TYPE | None = None
         self._fault_raised: Fault | None = None
+        # The contexts of the room's own commands, so its own change at an outlet is not read as a person's.
+        self._own_contexts: deque[str] = deque(maxlen=32)
 
     @callback
     def _take_the_offer(self) -> None:
@@ -282,7 +285,42 @@ class AdaptiveHeatingThermostat(ClimateEntity):
 
     @callback
     def _state_changed(self, event: Event) -> None:
+        if self._boost_is_asked_for(event):
+            return
         self._start_a_pass()
+
+    @callback
+    def _boost_is_asked_for(self, event: Event) -> bool:
+        """A person switching a heater outlet on or off starts or ends a boost; the change is decided here and now."""
+        entity_id = event.data.get("entity_id")
+        old, new = event.data.get("old_state"), event.data.get("new_state")
+        if entity_id not in self._heaters or is_a_thermostat(entity_id) or old is None or new is None:
+            return False
+        # Unknown, unavailable or missing to on or off, and the other way, start and end nothing.
+        if old.state not in (STATE_ON, STATE_OFF) or new.state not in (STATE_ON, STATE_OFF):
+            return False
+        if old.state == new.state:
+            return False
+
+        context = event.context
+        change = self._thermostat.outlet_change(
+            entity_id,
+            new.state == STATE_ON,
+            new.last_changed,
+            own_context=context.id in self._own_contexts,
+            by_an_automation=context.parent_id is not None
+            or context.id in self._entry.runtime_data.automation_contexts,
+        )
+        if change is None:
+            return False
+
+        at = new.last_changed
+        task = self.hass.async_create_task(
+            self._act(lambda _now: self._thermostat.change_boost(change, at))
+        )
+        self._passes.add(task)
+        task.add_done_callback(self._passes.discard)
+        return True
 
     @callback
     def _on_the_clock(self, now: datetime) -> None:
@@ -659,9 +697,12 @@ class AdaptiveHeatingThermostat(ClimateEntity):
         else:
             calls = [("turn_on" if command.closed else "turn_off", {})]
         for service, data in calls:
+            # A context of its own, so the change this causes is known for the room's own.
+            context = Context()
+            self._own_contexts.append(context.id)
             try:
                 await self.hass.services.async_call(
-                    domain, service, {"entity_id": heater_id, **data}, blocking=True
+                    domain, service, {"entity_id": heater_id, **data}, blocking=True, context=context
                 )
             except Exception:  # noqa: BLE001 - a command that does not land is reported, not fatal
                 _LOGGER.warning("%s: the command to %s was refused", self._area_id, heater_id)

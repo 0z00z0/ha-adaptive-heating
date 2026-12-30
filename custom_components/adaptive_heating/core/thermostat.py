@@ -40,6 +40,14 @@ def _answers(seen: RelayObservation | ThermostatObservation | None) -> bool:
     return seen is not None and seen.closed is not None
 
 
+BOOST = "boost"
+
+
+class BoostChange(StrEnum):
+    START = "start"
+    END = "end"
+
+
 class WindowState(StrEnum):
     CLOSED = "closed"
     OPEN = "open"
@@ -184,6 +192,41 @@ class RoomThermostat:
     def set_preset(self, preset: str, at: datetime) -> None:
         """Held on this room until something writes another: a boundary or a change for the house."""
         self.preset = preset
+        self.preset_set_at = at
+
+    def outlet_change(
+        self,
+        heater_id: str,
+        closed: bool,
+        at: datetime,
+        own_context: bool = False,
+        by_an_automation: bool = False,
+    ) -> BoostChange | None:
+        """What a heater outlet going on or off means for the boost, decided when the change arrives.
+
+        Only a person's change counts: not the room's own command, not an automation's. A change that
+        leaves a running boost as it is returns nothing, so its end time stays.
+        """
+        loop = next(
+            (one for one in self.loops if isinstance(one, HeaterLoop) and one.heater_id == heater_id),
+            None,
+        )
+        if loop is None or not self.regulation.commanded_by_the_app:
+            return None
+        if own_context or by_an_automation or loop.commanded_around(closed, at, self.regulation):
+            return None
+        if not closed:
+            return BoostChange.END if self.preset in (None, BOOST) else None
+        if not self.switched_on or self._window_stops_heating or self.preset == BOOST:
+            return None
+        return BoostChange.START
+
+    def change_boost(self, change: BoostChange, at: datetime) -> None:
+        """Starts the boost as one chosen on the card, or ends it and stamps the moment, which survives a restart."""
+        if change is BoostChange.START:
+            self.set_preset(BOOST, at)
+            return
+        self.preset = None
         self.preset_set_at = at
 
     def warm_room_by(
@@ -716,8 +759,9 @@ class RoomThermostat:
                 self.target_set_at = None
         preset = stored.get("preset")
         self.preset = preset if preset in PRESETS else None
+        # The stamp stays without a preset: a boost ended manually is told apart from one never stamped by it.
         preset_set_at = stored.get("preset_set_at")
-        if self.preset is not None and preset_set_at is not None:
+        if preset_set_at is not None:
             with suppress(ValueError):
                 self.preset_set_at = datetime.fromisoformat(str(preset_set_at))
         self.regulation = Regulation.from_dict(stored.get("regulation"))  # type: ignore[arg-type]

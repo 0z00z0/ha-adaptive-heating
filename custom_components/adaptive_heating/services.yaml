@@ -263,6 +263,10 @@ set_regulation:
       selector:
         entity:
           multiple: true
+    commanded_by_the_app:
+      required: false
+      selector:
+        boolean:
 
 return_to_target:
   target:

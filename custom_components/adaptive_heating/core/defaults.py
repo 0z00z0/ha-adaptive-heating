@@ -29,6 +29,9 @@ class Defaults:
     shortest_cycle_length: timedelta = timedelta(minutes=1)
     full_output_below: float = 1.5
     shortest_time_between_relay_changes: timedelta = timedelta(minutes=5)
+    # A change at an outlet this soon after the room's own command to it is the command's echo, whichever
+    # way it went. A matching change stays the room's own for a whole relay guard.
+    own_command_echo: timedelta = timedelta(seconds=10)
     # A relay that takes no command waits at most 2**4 guard periods, 80 minutes, between tries.
     relay_backoff_doublings: int = 4
     window_delay: timedelta = timedelta(minutes=2)

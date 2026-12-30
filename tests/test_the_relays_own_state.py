@@ -8,6 +8,7 @@ clock was the loop's own stored time, so a person flipping a wall switch was inv
 
 from __future__ import annotations
 
+import json
 import unittest
 
 from _core import at
@@ -15,7 +16,7 @@ from core.loop import HeaterLoop, RelayObservation
 from core.reasons import NotHeating
 from core.regulation import HoldingBehaviour, Regulation
 from core.sensors import SensorReading, read
-from core.thermostat import Command, RoomThermostat
+from core.thermostat import BoostChange, Command, RoomThermostat, WindowState
 
 
 def a_reading(temperature: float, minutes: float = 0.0):
@@ -171,6 +172,105 @@ class TheGuardsClockComesFromTheSwitchTests(unittest.TestCase):
 
         self.assertFalse(let_go.relay_closed)
         self.assertTrue(let_go.changed)
+
+
+class AnOutletSwitchedManuallyStartsAndEndsTheBoostTests(unittest.TestCase):
+    """A person switching a heater outlet on is a boost chosen on the card; the room's own changes are nothing."""
+
+    OUTLET = "switch.stue"
+
+    def setUp(self) -> None:
+        self.room = RoomThermostat("stue", [self.OUTLET])
+        self.room.set_regulation(commanded_by_the_app=True)
+        self.room.set_target(21.0, at())
+
+    def switched(self, closed: bool, minutes: float = 0.0, **marks: bool) -> BoostChange | None:
+        when = at(minutes=minutes)
+        change = self.room.outlet_change(self.OUTLET, closed, when, **marks)
+        if change is not None:
+            self.room.change_boost(change, when)
+        return change
+
+    def command_on(self) -> None:
+        """The room's own command: a cold room whose outlet is found off is told to close it."""
+        decision = self.room.evaluate(
+            at(), a_reading(18.0), outdoor=-10.0,
+            relays={self.OUTLET: RelayObservation(False, at(minutes=-60))},
+        )
+        self.assertEqual(decision.commands, (Command(self.OUTLET, True),))
+
+    def test_switching_the_outlet_on_manually_starts_a_boost_stamped_with_the_moment(self) -> None:
+        self.assertIs(self.switched(True, minutes=3), BoostChange.START)
+        self.assertEqual(self.room.preset, "boost")
+        self.assertEqual(self.room.preset_set_at, at(minutes=3))
+
+    def test_switching_it_off_manually_ends_the_boost_and_the_moment_survives_a_restart(self) -> None:
+        self.switched(True)
+        self.assertIs(self.switched(False, minutes=10), BoostChange.END)
+        self.assertIsNone(self.room.preset)
+
+        stored = json.loads(json.dumps(self.room.as_dict()))
+        after = RoomThermostat("stue", [self.OUTLET])
+        after.restore(stored, at(minutes=60))
+
+        self.assertIsNone(after.preset)
+        self.assertEqual(after.preset_set_at, at(minutes=10))
+        # What the app told the room is kept too, so a restart does not end the manual boost.
+        self.assertIs(after.outlet_change(self.OUTLET, True, at(minutes=61)), BoostChange.START)
+
+    def test_the_rooms_own_commands_start_and_end_nothing_late_or_echoed(self) -> None:
+        self.command_on()
+
+        # Any change under ten seconds after a command is its echo, whichever way it went.
+        self.assertIsNone(self.switched(True, minutes=0.1))
+        self.assertIsNone(self.switched(False, minutes=0.1))
+        # A matching change reported late, inside one relay guard, is the command's.
+        self.assertIsNone(self.switched(True, minutes=4))
+        # Past the guard it is a person's.
+        self.assertIs(self.switched(True, minutes=6), BoostChange.START)
+
+    def test_a_change_under_the_rooms_own_context_or_an_automations_starts_and_ends_nothing(self) -> None:
+        self.assertIsNone(self.switched(True, own_context=True))
+        self.assertIsNone(self.switched(True, by_an_automation=True))
+        self.room.set_preset("boost", at())
+        self.assertIsNone(self.switched(False, own_context=True))
+        self.assertIsNone(self.switched(False, by_an_automation=True))
+        self.assertEqual(self.room.preset, "boost")
+
+    def test_no_boost_starts_where_the_app_does_not_command_the_room_or_the_room_cannot_heat(self) -> None:
+        unsent = RoomThermostat("stue", [self.OUTLET])
+        self.assertIsNone(unsent.outlet_change(self.OUTLET, True, at()))
+
+        self.room.set_regulation(commanded_by_the_app=False)
+        self.assertIsNone(self.switched(True))
+        self.room.set_regulation(commanded_by_the_app=True)
+
+        self.room.switch_off(at())
+        self.assertIsNone(self.switched(True))
+        self.room.switch_on(at())
+
+        for minute in (0, 3):
+            self.room.evaluate(
+                at(minutes=minute), a_reading(18.0, minute), window=WindowState.OPEN,
+                relays={self.OUTLET: RelayObservation(False, at(minutes=-60))},
+            )
+        self.assertIsNone(self.switched(True, minutes=4))
+        self.assertIsNone(self.room.preset)
+
+    def test_switching_on_during_a_running_boost_keeps_its_stamp(self) -> None:
+        self.room.set_preset("boost", at())
+
+        self.assertIsNone(self.switched(True, minutes=5))
+        self.assertEqual(self.room.preset_set_at, at())
+
+    def test_switching_off_ends_a_boost_or_no_preset_but_leaves_another_preset_alone(self) -> None:
+        self.room.set_preset("away", at())
+        self.assertIsNone(self.switched(False, minutes=1))
+        self.assertEqual(self.room.preset, "away")
+
+        self.room.preset = None
+        self.assertIs(self.switched(False, minutes=2), BoostChange.END)
+        self.assertEqual(self.room.preset_set_at, at(minutes=2))
 
 
 if __name__ == "__main__":
